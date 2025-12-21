@@ -375,6 +375,115 @@ class TechnicalIndicators:
             'trend': trend
         }
     
+    def calculate_trend(self, prices: Union[pd.Series, List, np.ndarray],
+                        short_period: int = 10,
+                        long_period: int = 30) -> float:
+        """
+        Trend gücünü ve yönünü hesaplar.
+        
+        EMA crossover ve MACD kombinasyonu ile trend skoru üretir.
+        
+        Args:
+            prices: Fiyat serisi
+            short_period: Kısa periyot EMA (varsayılan: 10)
+            long_period: Uzun periyot EMA (varsayılan: 30)
+        
+        Returns:
+            float: Trend skoru (-100 ile +100 arası)
+                - Negatif değerler = Düşüş trendi
+                - Pozitif değerler = Yükseliş trendi
+                - Mutlak değer = Trend gücü
+        
+        Yorumlama:
+            - < -50: Güçlü düşüş
+            - -50 ile -20: Orta düşüş
+            - -20 ile +20: Yatay
+            - +20 ile +50: Orta yükseliş
+            - > +50: Güçlü yükseliş
+        """
+        if isinstance(prices, list):
+            prices = pd.Series(prices)
+        elif isinstance(prices, np.ndarray):
+            prices = pd.Series(prices)
+        
+        if len(prices) < long_period + 5:
+            return 0.0  # Yeterli veri yok
+        
+        # EMA hesapla
+        short_ema = prices.ewm(span=short_period, adjust=False).mean()
+        long_ema = prices.ewm(span=long_period, adjust=False).mean()
+        
+        # EMA farkı (yüzde olarak)
+        current_price = prices.iloc[-1]
+        if current_price == 0:
+            return 0.0
+        
+        ema_diff_pct = ((short_ema.iloc[-1] - long_ema.iloc[-1]) / current_price) * 100
+        
+        # Fiyat momentum (son N gün değişimi)
+        momentum_period = min(10, len(prices) - 1)
+        price_momentum = ((prices.iloc[-1] / prices.iloc[-momentum_period]) - 1) * 100
+        
+        # EMA eğimi (son 5 gün)
+        short_ema_slope = ((short_ema.iloc[-1] / short_ema.iloc[-5]) - 1) * 100 if len(prices) >= 5 else 0
+        
+        # MACD histogramı
+        fast_ema = prices.ewm(span=12, adjust=False).mean()
+        slow_ema = prices.ewm(span=26, adjust=False).mean()
+        macd_line = fast_ema - slow_ema
+        signal_line = macd_line.ewm(span=9, adjust=False).mean()
+        histogram = macd_line - signal_line
+        
+        # MACD histogramı yönü
+        if len(histogram) >= 2:
+            macd_direction = 1 if histogram.iloc[-1] > histogram.iloc[-2] else -1
+        else:
+            macd_direction = 0
+        
+        # Bileşik trend skoru hesapla
+        # Ağırlıklar: EMA farkı %40, momentum %30, EMA eğimi %20, MACD %10
+        trend_score = (
+            ema_diff_pct * 8 * 0.4 +  # EMA farkını skala et
+            price_momentum * 5 * 0.3 +  # Momentum
+            short_ema_slope * 10 * 0.2 +  # EMA eğimi
+            macd_direction * 20 * 0.1  # MACD yönü
+        )
+        
+        # -100 ile +100 arasına normalize et
+        trend_score = max(min(trend_score, 100), -100)
+        
+        return round(trend_score, 2)
+    
+    def get_all_fuzzy_inputs(self, prices: pd.Series, 
+                              volumes: pd.Series = None) -> dict:
+        """
+        Bulanık mantık sistemi için tüm girdileri hesaplar.
+        
+        Args:
+            prices: Fiyat serisi
+            volumes: Hacim serisi (opsiyonel)
+        
+        Returns:
+            dict: Bulanık mantık için gerekli tüm göstergeler
+                - volatility: 0-100
+                - rsi: 0-100
+                - panic_level: 0-100 (volumes varsa)
+                - trend: -100 ile +100
+        """
+        result = {
+            'volatility': self.calculate_volatility(prices),
+            'rsi': self.calculate_rsi(prices),
+            'trend': self.calculate_trend(prices)
+        }
+        
+        if volumes is not None and len(volumes) > 0:
+            volume_analysis = self.calculate_volume_spike(volumes)
+            result['panic_level'] = volume_analysis['panic_level']
+        else:
+            result['panic_level'] = 25.0  # Varsayılan orta değer
+        
+        return result
+    
     def get_market_summary(self, prices: pd.Series, volumes: pd.Series = None) -> dict:
         """
         Kapsamlı piyasa özeti döndürür.

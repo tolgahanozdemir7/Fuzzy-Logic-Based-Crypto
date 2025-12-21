@@ -378,6 +378,81 @@ class CryptoAPI:
             'spike_percentage': round(spike_percentage, 1),
             'is_spike': spike_percentage > 50  # %50'den fazla artış = spike
         }
+    
+    def get_fear_greed_index(self) -> Dict:
+        """
+        Kripto Fear & Greed Index (Korku/Açgözlülük Endeksi) alır.
+        
+        Alternative.me API kullanır.
+        0 = Aşırı Korku, 100 = Aşırı Açgözlülük
+        
+        Returns:
+            dict: Fear & Greed Index verileri
+                - value: Endeks değeri (0-100)
+                - value_classification: Sınıflandırma (Fear, Greed, vb.)
+                - timestamp: Güncelleme zamanı
+                - time_until_update: Sonraki güncellemeye kalan süre
+        """
+        try:
+            url = "https://api.alternative.me/fng/"
+            params = {'limit': 1}
+            
+            response = self.session.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+            
+            if 'data' in data and len(data['data']) > 0:
+                fng = data['data'][0]
+                return {
+                    'value': int(fng.get('value', 50)),
+                    'value_classification': fng.get('value_classification', 'Neutral'),
+                    'timestamp': fng.get('timestamp'),
+                    'time_until_update': fng.get('time_until_update'),
+                    'success': True
+                }
+            else:
+                return {
+                    'value': 50,
+                    'value_classification': 'Neutral',
+                    'success': False,
+                    'error': 'Veri bulunamadı'
+                }
+        except Exception as e:
+            return {
+                'value': 50,
+                'value_classification': 'Neutral',
+                'success': False,
+                'error': str(e)
+            }
+    
+    def get_fear_greed_history(self, days: int = 30) -> pd.DataFrame:
+        """
+        Fear & Greed Index geçmiş verilerini alır.
+        
+        Args:
+            days: Kaç günlük veri
+        
+        Returns:
+            DataFrame: Tarihli Fear & Greed verileri
+        """
+        try:
+            url = "https://api.alternative.me/fng/"
+            params = {'limit': days}
+            
+            response = self.session.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+            
+            if 'data' in data:
+                df = pd.DataFrame(data['data'])
+                df['value'] = df['value'].astype(int)
+                df['timestamp'] = pd.to_datetime(df['timestamp'].astype(int), unit='s')
+                df.set_index('timestamp', inplace=True)
+                return df
+            else:
+                return pd.DataFrame()
+        except Exception:
+            return pd.DataFrame()
 
 
 class MockCryptoAPI(CryptoAPI):

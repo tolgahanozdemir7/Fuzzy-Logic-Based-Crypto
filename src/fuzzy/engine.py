@@ -1,36 +1,41 @@
 """
-Bulanık Mantık Çıkarım Motoru
+Gelişmiş Bulanık Mantık Çıkarım Motoru
 
-Bu modül, bulanık mantık sisteminin ana motorunu içerir.
-Giriş değerlerini alır, bulanıklaştırır, kuralları uygular ve 
-durulaştırarak kesin kararlar üretir.
+Bu modül, profesyonel bulanık mantık sisteminin ana motorunu içerir.
+7 giriş değişkenini işler ve 4 çıkış değişkeni üretir.
+
+Özellikler:
+    - Çoklu çıkış desteği (karar, risk, pozisyon boyutu, güven)
+    - Kullanıcı portföy entegrasyonu
+    - Kişisel risk profili entegrasyonu
+    - Açıklanabilir AI (XAI) raporlama
 
 Kullanım:
-    engine = FuzzyTradingEngine()
-    result = engine.evaluate(volatility=35, rsi=28, sentiment=0.4, panic_level=20)
-    print(result['decision'])  # "AL"
-    print(result['risk'])      # "DÜŞÜK"
+    engine = AdvancedFuzzyTradingEngine()
+    result = engine.evaluate(
+        volatility=35, rsi=28, sentiment=0.4, panic_level=20,
+        trend=45, user_risk_tolerance=50, portfolio_exposure=30
+    )
 """
 
 import numpy as np
 from skfuzzy import control as ctrl
-from .variables import FuzzyVariables
-from .rules import FuzzyRules
+import skfuzzy as fuzz
+from typing import Dict, Optional, Tuple
+from .variables import AdvancedFuzzyVariables
+from .rules import AdvancedFuzzyRules
 
 
-class FuzzyTradingEngine:
+class AdvancedFuzzyTradingEngine:
     """
-    Bulanık mantık tabanlı kripto al/sat karar motoru.
+    Gelişmiş bulanık mantık tabanlı kripto al/sat karar motoru.
     
-    Bu sınıf, tüm bulanık mantık işlemlerini koordine eder:
-    1. Giriş değerlerini alır
-    2. Bulanıklaştırma (Fuzzification) uygular
-    3. Kural tabanını değerlendirir
-    4. Durulaştırma (Defuzzification) ile kesin sonuç üretir
+    7 giriş değişkeni ve 4 çıkış değişkeni ile çalışır.
+    Kullanıcı portföy ve risk profili entegrasyonu destekler.
     
     Attributes:
-        variables: Bulanık değişkenler
-        rules: Kural tabanı
+        variables: Gelişmiş bulanık değişkenler
+        rules: Gelişmiş kural tabanı (52 kural)
         simulation: Çıkarım simülasyonu
     """
     
@@ -45,10 +50,30 @@ class FuzzyTradingEngine:
     
     # Risk eşik değerleri
     RISK_THRESHOLDS = {
-        'dusuk': (0, 25),
-        'orta': (25, 50),
-        'yuksek': (50, 75),
-        'cok_yuksek': (75, 100)
+        'cok_dusuk': (0, 20),
+        'dusuk': (20, 40),
+        'orta': (40, 60),
+        'yuksek': (60, 80),
+        'cok_yuksek': (80, 100)
+    }
+    
+    # Pozisyon boyutu eşik değerleri
+    POSITION_THRESHOLDS = {
+        'sifir': (0, 10),
+        'cok_kucuk': (10, 25),
+        'kucuk': (25, 40),
+        'orta': (40, 60),
+        'buyuk': (60, 80),
+        'maksimum': (80, 100)
+    }
+    
+    # Güven eşik değerleri
+    CONFIDENCE_THRESHOLDS = {
+        'cok_dusuk': (0, 25),
+        'dusuk': (25, 45),
+        'orta': (45, 65),
+        'yuksek': (65, 85),
+        'cok_yuksek': (85, 100)
     }
     
     # Türkçe etiketler
@@ -61,6 +86,24 @@ class FuzzyTradingEngine:
     }
     
     RISK_LABELS = {
+        'cok_dusuk': 'ÇOK DÜŞÜK',
+        'dusuk': 'DÜŞÜK',
+        'orta': 'ORTA',
+        'yuksek': 'YÜKSEK',
+        'cok_yuksek': 'ÇOK YÜKSEK'
+    }
+    
+    POSITION_LABELS = {
+        'sifir': 'POZİSYON YOK',
+        'cok_kucuk': 'ÇOK KÜÇÜK',
+        'kucuk': 'KÜÇÜK',
+        'orta': 'ORTA',
+        'buyuk': 'BÜYÜK',
+        'maksimum': 'MAKSİMUM'
+    }
+    
+    CONFIDENCE_LABELS = {
+        'cok_dusuk': 'ÇOK DÜŞÜK',
         'dusuk': 'DÜŞÜK',
         'orta': 'ORTA',
         'yuksek': 'YÜKSEK',
@@ -77,81 +120,122 @@ class FuzzyTradingEngine:
     }
     
     RISK_EMOJIS = {
+        'cok_dusuk': '🛡️',
         'dusuk': '😌',
         'orta': '😐',
         'yuksek': '😰',
-        'cok_yuksek': '😱'
+        'cok_yuksek': '🚨'
+    }
+    
+    POSITION_EMOJIS = {
+        'sifir': '⭕',
+        'cok_kucuk': '🔹',
+        'kucuk': '🔷',
+        'orta': '🔵',
+        'buyuk': '🔶',
+        'maksimum': '🔴'
+    }
+    
+    CONFIDENCE_EMOJIS = {
+        'cok_dusuk': '❓',
+        'dusuk': '🤔',
+        'orta': '😐',
+        'yuksek': '👍',
+        'cok_yuksek': '💪'
     }
     
     def __init__(self):
-        """Bulanık mantık motorunu başlatır."""
-        self.variables = FuzzyVariables()
-        self.fuzzy_rules = FuzzyRules(self.variables)
+        """Gelişmiş bulanık mantık motorunu başlatır."""
+        self.variables = AdvancedFuzzyVariables()
+        self.fuzzy_rules = AdvancedFuzzyRules(self.variables)
         self.simulation = ctrl.ControlSystemSimulation(
             self.fuzzy_rules.control_system
         )
         
-        # Son hesaplama sonuçları (cache)
+        # Cache
         self._last_inputs = None
         self._last_result = None
     
     def evaluate(self, volatility: float, rsi: float, 
-                 sentiment: float, panic_level: float) -> dict:
+                 sentiment: float, panic_level: float,
+                 trend: float = 0, 
+                 user_risk_tolerance: float = 50,
+                 portfolio_exposure: float = 25) -> dict:
         """
-        Giriş değerlerini değerlendirir ve karar üretir.
+        Giriş değerlerini değerlendirir ve çoklu çıkış üretir.
         
         Args:
             volatility: Volatilite değeri (0-100)
             rsi: RSI değeri (0-100)
             sentiment: Duygu skoru (-1 ile +1)
             panic_level: Panik seviyesi (0-100)
+            trend: Trend değeri (-100 ile +100)
+            user_risk_tolerance: Kullanıcı risk toleransı (0-100)
+            portfolio_exposure: Portföy exposure (0-100)
         
         Returns:
-            dict: Karar ve risk bilgilerini içeren sözlük
-                - decision: Karar etiketi (AL, SAT, vb.)
-                - decision_score: Ham karar skoru (0-100)
-                - decision_category: Kategori kodu
-                - decision_emoji: Emoji göstergesi
-                - risk: Risk etiketi
-                - risk_score: Ham risk skoru (0-100)
-                - risk_category: Kategori kodu
-                - risk_emoji: Emoji göstergesi
+            dict: Kapsamlı sonuç sözlüğü
+                - decision: Karar bilgileri
+                - risk: Risk bilgileri
+                - position_size: Pozisyon boyutu bilgileri
+                - confidence: Güven bilgileri
                 - inputs: Giriş değerleri
                 - membership_degrees: Üyelik dereceleri
-        
-        Raises:
-            ValueError: Geçersiz giriş değerleri için
+                - active_rules: Aktif kurallar
+                - recommendation: Öneri metni
         """
         # Giriş doğrulama
-        self._validate_inputs(volatility, rsi, sentiment, panic_level)
+        self._validate_inputs(volatility, rsi, sentiment, panic_level,
+                             trend, user_risk_tolerance, portfolio_exposure)
         
         # Giriş değerlerini ayarla
         self.simulation.input['volatility'] = volatility
         self.simulation.input['rsi'] = rsi
         self.simulation.input['sentiment'] = sentiment
         self.simulation.input['panic'] = panic_level
+        self.simulation.input['trend'] = trend
+        self.simulation.input['user_risk_tolerance'] = user_risk_tolerance
+        self.simulation.input['portfolio_exposure'] = portfolio_exposure
         
         # Hesaplama yap
         try:
             self.simulation.compute()
         except Exception as e:
-            # Hesaplama başarısız olursa varsayılan değerler döndür
-            return self._get_default_result(volatility, rsi, sentiment, panic_level, str(e))
+            return self._get_default_result(
+                volatility, rsi, sentiment, panic_level,
+                trend, user_risk_tolerance, portfolio_exposure, str(e)
+            )
         
-        # Sonuçları al
+        # Çıkış değerlerini al
         decision_score = self.simulation.output['decision']
         risk_score = self.simulation.output['risk']
+        position_size_score = self.simulation.output['position_size']
+        confidence_score = self.simulation.output['confidence']
         
         # Kategorileri belirle
-        decision_category = self._get_decision_category(decision_score)
-        risk_category = self._get_risk_category(risk_score)
+        decision_category = self._get_category(decision_score, self.DECISION_THRESHOLDS, 'gozlemle')
+        risk_category = self._get_category(risk_score, self.RISK_THRESHOLDS, 'orta')
+        position_category = self._get_category(position_size_score, self.POSITION_THRESHOLDS, 'kucuk')
+        confidence_category = self._get_category(confidence_score, self.CONFIDENCE_THRESHOLDS, 'orta')
         
         # Üyelik derecelerini hesapla
         membership_degrees = self._calculate_membership_degrees(
-            volatility, rsi, sentiment, panic_level
+            volatility, rsi, sentiment, panic_level,
+            trend, user_risk_tolerance, portfolio_exposure
         )
         
-        # Sonuç sözlüğü oluştur
+        # Inputs dict
+        inputs = {
+            'volatility': volatility,
+            'rsi': rsi,
+            'sentiment': sentiment,
+            'panic_level': panic_level,
+            'trend': trend,
+            'user_risk_tolerance': user_risk_tolerance,
+            'portfolio_exposure': portfolio_exposure
+        }
+        
+        # Sonuç sözlüğü
         result = {
             # Karar bilgileri
             'decision': self.DECISION_LABELS[decision_category],
@@ -165,161 +249,224 @@ class FuzzyTradingEngine:
             'risk_category': risk_category,
             'risk_emoji': self.RISK_EMOJIS[risk_category],
             
+            # Pozisyon boyutu bilgileri
+            'position_size': self.POSITION_LABELS[position_category],
+            'position_size_score': round(position_size_score, 2),
+            'position_size_category': position_category,
+            'position_size_emoji': self.POSITION_EMOJIS[position_category],
+            'position_percentage': self._calculate_position_percentage(position_size_score),
+            
+            # Güven bilgileri
+            'confidence': self.CONFIDENCE_LABELS[confidence_category],
+            'confidence_score': round(confidence_score, 2),
+            'confidence_category': confidence_category,
+            'confidence_emoji': self.CONFIDENCE_EMOJIS[confidence_category],
+            
             # Giriş değerleri
-            'inputs': {
-                'volatility': volatility,
-                'rsi': rsi,
-                'sentiment': sentiment,
-                'panic_level': panic_level
-            },
+            'inputs': inputs,
             
             # Üyelik dereceleri
             'membership_degrees': membership_degrees,
             
-            # Ek bilgiler
-            'confidence': self._calculate_confidence(decision_score),
-            'active_rules': self._get_active_rules_info(
-                volatility, rsi, sentiment, panic_level
+            # Aktif kurallar
+            'active_rules': self._get_active_rules_info(inputs),
+            
+            # Ek metrikler
+            'overall_signal_strength': self._calculate_signal_strength(
+                decision_score, confidence_score
+            ),
+            'risk_reward_ratio': self._calculate_risk_reward(
+                decision_score, risk_score, position_size_score
             )
         }
         
         # Cache'e kaydet
-        self._last_inputs = (volatility, rsi, sentiment, panic_level)
+        self._last_inputs = inputs
         self._last_result = result
         
         return result
     
+    def evaluate_simple(self, volatility: float, rsi: float,
+                        sentiment: float, panic_level: float) -> dict:
+        """
+        Basit değerlendirme (4 girişle).
+        
+        Geriye uyumluluk için. Varsayılan değerlerle tam evaluate çağırır.
+        """
+        return self.evaluate(
+            volatility=volatility,
+            rsi=rsi,
+            sentiment=sentiment,
+            panic_level=panic_level,
+            trend=0,
+            user_risk_tolerance=50,
+            portfolio_exposure=25
+        )
+    
     def _validate_inputs(self, volatility: float, rsi: float,
-                         sentiment: float, panic_level: float):
+                         sentiment: float, panic_level: float,
+                         trend: float, user_risk_tolerance: float,
+                         portfolio_exposure: float):
         """Giriş değerlerini doğrular."""
         errors = []
         
         if not 0 <= volatility <= 100:
-            errors.append(f"Volatilite 0-100 arasında olmalı, verilen: {volatility}")
-        
+            errors.append(f"Volatilite 0-100 arasında olmalı: {volatility}")
         if not 0 <= rsi <= 100:
-            errors.append(f"RSI 0-100 arasında olmalı, verilen: {rsi}")
-        
+            errors.append(f"RSI 0-100 arasında olmalı: {rsi}")
         if not -1 <= sentiment <= 1:
-            errors.append(f"Duygu skoru -1 ile +1 arasında olmalı, verilen: {sentiment}")
-        
+            errors.append(f"Duygu -1 ile +1 arasında olmalı: {sentiment}")
         if not 0 <= panic_level <= 100:
-            errors.append(f"Panik seviyesi 0-100 arasında olmalı, verilen: {panic_level}")
+            errors.append(f"Panik 0-100 arasında olmalı: {panic_level}")
+        if not -100 <= trend <= 100:
+            errors.append(f"Trend -100 ile +100 arasında olmalı: {trend}")
+        if not 0 <= user_risk_tolerance <= 100:
+            errors.append(f"Risk toleransı 0-100 arasında olmalı: {user_risk_tolerance}")
+        if not 0 <= portfolio_exposure <= 100:
+            errors.append(f"Exposure 0-100 arasında olmalı: {portfolio_exposure}")
         
         if errors:
             raise ValueError("\n".join(errors))
     
-    def _get_decision_category(self, score: float) -> str:
-        """Karar skorundan kategori belirler."""
-        for category, (low, high) in self.DECISION_THRESHOLDS.items():
+    def _get_category(self, score: float, thresholds: dict, default: str) -> str:
+        """Skordan kategori belirler."""
+        for category, (low, high) in thresholds.items():
             if low <= score < high:
                 return category
-        return 'guclu_al' if score >= 80 else 'guclu_sat'
+        return default
     
-    def _get_risk_category(self, score: float) -> str:
-        """Risk skorundan kategori belirler."""
-        for category, (low, high) in self.RISK_THRESHOLDS.items():
-            if low <= score < high:
-                return category
-        return 'cok_yuksek' if score >= 75 else 'dusuk'
+    def _calculate_position_percentage(self, score: float) -> float:
+        """Pozisyon boyutu skorundan yüzde hesaplar."""
+        # 0-100 skorunu 0-10% aralığına map et (güvenli pozisyon boyutları için)
+        return round(score * 0.1, 2)
     
-    def _calculate_confidence(self, decision_score: float) -> float:
-        """
-        Karar güven skorunu hesaplar.
-        Merkeze (50) yakın değerler düşük güven, uçlara yakın değerler yüksek güven.
-        """
-        # 0 veya 100'e yakınlık = yüksek güven
-        distance_from_center = abs(decision_score - 50)
-        confidence = distance_from_center / 50  # 0-1 arasında
-        return round(confidence, 2)
+    def _calculate_signal_strength(self, decision: float, confidence: float) -> float:
+        """Sinyal gücü hesaplar."""
+        # Kararın merkeze uzaklığı * güven
+        distance_from_center = abs(decision - 50)
+        return round((distance_from_center / 50) * (confidence / 100) * 100, 2)
+    
+    def _calculate_risk_reward(self, decision: float, risk: float,
+                                position: float) -> float:
+        """Risk/ödül oranı hesaplar."""
+        if risk == 0:
+            risk = 1
+        reward = abs(decision - 50)
+        return round(reward / risk * position / 50, 2)
     
     def _calculate_membership_degrees(self, volatility: float, rsi: float,
-                                       sentiment: float, panic_level: float) -> dict:
+                                       sentiment: float, panic_level: float,
+                                       trend: float, user_risk_tolerance: float,
+                                       portfolio_exposure: float) -> dict:
         """Her değişken için üyelik derecelerini hesaplar."""
-        import skfuzzy as fuzz
-        
         v = self.variables
         
-        return {
-            'volatility': {
-                'dusuk': round(fuzz.interp_membership(v.volatility.universe, 
-                              v.volatility['dusuk'].mf, volatility), 3),
-                'orta': round(fuzz.interp_membership(v.volatility.universe,
-                             v.volatility['orta'].mf, volatility), 3),
-                'yuksek': round(fuzz.interp_membership(v.volatility.universe,
-                               v.volatility['yuksek'].mf, volatility), 3)
-            },
-            'rsi': {
-                'asiri_satim': round(fuzz.interp_membership(v.rsi.universe,
-                                    v.rsi['asiri_satim'].mf, rsi), 3),
-                'normal': round(fuzz.interp_membership(v.rsi.universe,
-                               v.rsi['normal'].mf, rsi), 3),
-                'asiri_alim': round(fuzz.interp_membership(v.rsi.universe,
-                                   v.rsi['asiri_alim'].mf, rsi), 3)
-            },
-            'sentiment': {
-                'negatif': round(fuzz.interp_membership(v.sentiment.universe,
-                                v.sentiment['negatif'].mf, sentiment), 3),
-                'notr': round(fuzz.interp_membership(v.sentiment.universe,
-                             v.sentiment['notr'].mf, sentiment), 3),
-                'pozitif': round(fuzz.interp_membership(v.sentiment.universe,
-                                v.sentiment['pozitif'].mf, sentiment), 3)
-            },
-            'panic': {
-                'dusuk': round(fuzz.interp_membership(v.panic.universe,
-                              v.panic['dusuk'].mf, panic_level), 3),
-                'orta': round(fuzz.interp_membership(v.panic.universe,
-                             v.panic['orta'].mf, panic_level), 3),
-                'yuksek': round(fuzz.interp_membership(v.panic.universe,
-                               v.panic['yuksek'].mf, panic_level), 3),
-                'cok_yuksek': round(fuzz.interp_membership(v.panic.universe,
-                                   v.panic['cok_yuksek'].mf, panic_level), 3)
-            }
+        result = {}
+        
+        # Volatilite
+        result['volatility'] = {
+            term: round(fuzz.interp_membership(v.volatility.universe,
+                       v.volatility[term].mf, volatility), 3)
+            for term in ['cok_dusuk', 'dusuk', 'orta', 'yuksek', 'cok_yuksek']
         }
+        
+        # RSI
+        result['rsi'] = {
+            term: round(fuzz.interp_membership(v.rsi.universe,
+                       v.rsi[term].mf, rsi), 3)
+            for term in ['asiri_satim', 'dusuk', 'normal', 'yuksek', 'asiri_alim']
+        }
+        
+        # Sentiment
+        result['sentiment'] = {
+            term: round(fuzz.interp_membership(v.sentiment.universe,
+                       v.sentiment[term].mf, sentiment), 3)
+            for term in ['cok_negatif', 'negatif', 'notr', 'pozitif', 'cok_pozitif']
+        }
+        
+        # Panic
+        result['panic'] = {
+            term: round(fuzz.interp_membership(v.panic.universe,
+                       v.panic[term].mf, panic_level), 3)
+            for term in ['yok', 'dusuk', 'orta', 'yuksek', 'ekstrem']
+        }
+        
+        # Trend
+        result['trend'] = {
+            term: round(fuzz.interp_membership(v.trend.universe,
+                       v.trend[term].mf, trend), 3)
+            for term in ['guclu_dusus', 'dusus', 'yatay', 'yukselis', 'guclu_yukselis']
+        }
+        
+        # User Risk Tolerance
+        result['user_risk_tolerance'] = {
+            term: round(fuzz.interp_membership(v.user_risk_tolerance.universe,
+                       v.user_risk_tolerance[term].mf, user_risk_tolerance), 3)
+            for term in ['konservatif', 'dengeli', 'agresif']
+        }
+        
+        # Portfolio Exposure
+        result['portfolio_exposure'] = {
+            term: round(fuzz.interp_membership(v.portfolio_exposure.universe,
+                       v.portfolio_exposure[term].mf, portfolio_exposure), 3)
+            for term in ['bos', 'dusuk', 'orta', 'yuksek', 'asiri']
+        }
+        
+        return result
     
-    def _get_active_rules_info(self, volatility: float, rsi: float,
-                                sentiment: float, panic_level: float) -> list:
-        """
-        Aktif kurallar hakkında bilgi döndürür.
-        Hangi kuralların tetiklendiğini gösterir.
-        """
-        # Basitleştirilmiş aktif kural tespiti
+    def _get_active_rules_info(self, inputs: dict) -> list:
+        """Aktif kurallar hakkında bilgi döndürür."""
         active_rules = []
         
-        # RSI bazlı temel kurallar
-        if rsi < 35:
-            if sentiment > 0.2:
-                active_rules.append("RSI aşırı satım + Pozitif duygu → AL eğilimi")
-            elif sentiment < -0.2:
-                active_rules.append("RSI aşırı satım + Negatif duygu → GÖZLEMLE")
+        rsi = inputs['rsi']
+        trend = inputs['trend']
+        sentiment = inputs['sentiment']
+        panic = inputs['panic_level']
+        exposure = inputs['portfolio_exposure']
+        risk_tolerance = inputs['user_risk_tolerance']
+        
+        # RSI bazlı kurallar
+        if rsi < 30:
+            if sentiment > 0.3:
+                active_rules.append("📈 RSI aşırı satım + Pozitif duygu → GÜÇLÜ AL sinyali")
             else:
-                active_rules.append("RSI aşırı satım → Potansiyel AL")
-        elif rsi > 65:
-            if sentiment < -0.2:
-                active_rules.append("RSI aşırı alım + Negatif duygu → SAT eğilimi")
-            elif panic_level > 60:
-                active_rules.append("RSI aşırı alım + Yüksek panik → GÜÇLÜ SAT")
+                active_rules.append("📊 RSI aşırı satımda → Potansiyel AL fırsatı")
+        elif rsi > 70:
+            if sentiment < -0.3:
+                active_rules.append("📉 RSI aşırı alım + Negatif duygu → GÜÇLÜ SAT sinyali")
             else:
-                active_rules.append("RSI aşırı alım → Potansiyel SAT")
-        else:
-            active_rules.append("RSI normal bölgede")
+                active_rules.append("⚠️ RSI aşırı alımda → Potansiyel SAT")
+        
+        # Trend bazlı kurallar
+        if trend > 50:
+            active_rules.append("🚀 Güçlü yükseliş trendi tespit edildi")
+        elif trend < -50:
+            active_rules.append("📉 Güçlü düşüş trendi tespit edildi")
         
         # Panik bazlı kurallar
-        if panic_level > 80:
-            active_rules.append("Çok yüksek panik seviyesi tespit edildi")
-        elif panic_level > 60:
-            active_rules.append("Yüksek panik seviyesi")
+        if panic > 80:
+            active_rules.append("🚨 Ekstrem panik seviyesi!")
+        elif panic > 60:
+            active_rules.append("😰 Yüksek panik seviyesi")
         
-        # Volatilite bazlı kurallar
-        if volatility > 70:
-            active_rules.append("Yüksek volatilite → Artan risk")
-        elif volatility < 30:
-            active_rules.append("Düşük volatilite → Kararlı piyasa")
+        # Portföy bazlı kurallar
+        if exposure > 80:
+            active_rules.append("⚠️ Aşırı yüksek pozisyon - Risk azaltma önerilir")
+        elif exposure < 10:
+            active_rules.append("💰 Düşük pozisyon - Fırsat değerlendirilebilir")
+        
+        # Kişiselleştirilmiş kurallar
+        if risk_tolerance < 35:
+            active_rules.append("🛡️ Konservatif profil - Düşük riskli işlemler önerilir")
+        elif risk_tolerance > 65:
+            active_rules.append("🎯 Agresif profil - Yüksek risk/ödül fırsatları")
         
         return active_rules
     
     def _get_default_result(self, volatility: float, rsi: float,
                             sentiment: float, panic_level: float,
+                            trend: float, user_risk_tolerance: float,
+                            portfolio_exposure: float,
                             error_msg: str) -> dict:
         """Hesaplama başarısız olduğunda varsayılan sonuç."""
         return {
@@ -331,76 +478,81 @@ class FuzzyTradingEngine:
             'risk_score': 50.0,
             'risk_category': 'orta',
             'risk_emoji': '😐',
+            'position_size': 'KÜÇÜK',
+            'position_size_score': 25.0,
+            'position_size_category': 'kucuk',
+            'position_size_emoji': '🔷',
+            'position_percentage': 2.5,
+            'confidence': 'DÜŞÜK',
+            'confidence_score': 30.0,
+            'confidence_category': 'dusuk',
+            'confidence_emoji': '🤔',
             'inputs': {
                 'volatility': volatility,
                 'rsi': rsi,
                 'sentiment': sentiment,
-                'panic_level': panic_level
+                'panic_level': panic_level,
+                'trend': trend,
+                'user_risk_tolerance': user_risk_tolerance,
+                'portfolio_exposure': portfolio_exposure
             },
             'membership_degrees': {},
-            'confidence': 0.0,
-            'active_rules': [f"Hesaplama hatası: {error_msg}"],
+            'active_rules': [f"⚠️ Hesaplama hatası: {error_msg}"],
+            'overall_signal_strength': 0.0,
+            'risk_reward_ratio': 0.0,
             'error': error_msg
         }
     
     def get_recommendation_text(self, result: dict) -> str:
-        """
-        Sonuç için insanlar tarafından okunabilir öneri metni oluşturur.
-        
-        Args:
-            result: evaluate() metodunun döndürdüğü sonuç sözlüğü
-        
-        Returns:
-            str: Öneri metni
-        """
+        """Sonuç için insanlar tarafından okunabilir öneri metni oluşturur."""
         decision = result['decision']
         risk = result['risk']
+        position = result['position_size']
         confidence = result['confidence']
         
-        # Temel öneri
         recommendations = {
-            'GÜÇLÜ AL': "Piyasa koşulları alım için çok uygun görünüyor. "
-                       "Yatırımcı psikolojisi ve teknik göstergeler güçlü alım sinyali veriyor.",
-            'AL': "Piyasa koşulları alım için olumlu. "
-                  "Dikkatli bir şekilde pozisyon açmayı düşünebilirsiniz.",
-            'GÖZLEMLE': "Piyasa kararsız görünüyor. "
-                       "Daha net sinyaller için beklemeniz önerilir.",
-            'SAT': "Piyasa koşulları satış için işaret veriyor. "
-                   "Pozisyonunuzu azaltmayı düşünebilirsiniz.",
-            'GÜÇLÜ SAT': "Dikkat! Piyasa koşulları olumsuz. "
-                        "Pozisyondan çıkmayı veya koruma almayı düşünün."
+            'GÜÇLÜ AL': "🚀 Piyasa koşulları çok uygun! Agresif alım düşünülebilir.",
+            'AL': "📈 Olumlu koşullar. Pozisyon açmayı düşünebilirsiniz.",
+            'GÖZLEMLE': "👀 Belirsizlik var. Pozisyon almadan önce bekleyin.",
+            'SAT': "📉 Olumsuz sinyaller. Pozisyon kapatmayı düşünün.",
+            'GÜÇLÜ SAT': "🚨 Acil çıkış önerilir! Risk yönetimi öncelikli."
         }
         
-        # Risk uyarısı
-        risk_warnings = {
-            'DÜŞÜK': "Risk seviyesi düşük, işlemler görece güvenli.",
-            'ORTA': "Orta düzeyde risk mevcut, temkinli olun.",
-            'YÜKSEK': "Risk seviyesi yüksek! Sadece kaybedebileceğiniz miktarla işlem yapın.",
-            'ÇOK YÜKSEK': "⚠️ Çok yüksek risk! Piyasa koşulları oldukça tehlikeli."
+        risk_notes = {
+            'ÇOK DÜŞÜK': "✅ Risk minimal.",
+            'DÜŞÜK': "✅ Risk kabul edilebilir.",
+            'ORTA': "⚠️ Orta düzey risk var.",
+            'YÜKSEK': "⚠️ Yüksek risk! Dikkatli olun.",
+            'ÇOK YÜKSEK': "🚨 Çok yüksek risk! Sadece kaybedebileceğiniz kadar."
         }
         
-        # Güven notu
-        if confidence > 0.7:
-            confidence_note = "Bu sinyal güçlü ve güvenilir görünüyor."
-        elif confidence > 0.4:
-            confidence_note = "Sinyal orta güçte, ek doğrulama önerilir."
-        else:
-            confidence_note = "Sinyal zayıf, dikkatli olun."
+        confidence_notes = {
+            'ÇOK YÜKSEK': "💪 Bu sinyal çok güvenilir.",
+            'YÜKSEK': "👍 Sinyal güvenilir.",
+            'ORTA': "😐 Sinyal orta güçte.",
+            'DÜŞÜK': "🤔 Sinyal zayıf, ek doğrulama önerilir.",
+            'ÇOK DÜŞÜK': "❓ Sinyal çok zayıf, dikkatli olun."
+        }
         
         text = f"""
 📊 KARAR: {result['decision_emoji']} {decision}
 ⚠️ RİSK: {result['risk_emoji']} {risk}
+📐 POZİSYON: {result['position_size_emoji']} {position} (Max %{result['position_percentage']})
+💡 GÜVEN: {result['confidence_emoji']} {confidence}
 
 {recommendations.get(decision, '')}
 
-{risk_warnings.get(risk, '')}
+{risk_notes.get(risk, '')}
 
-💡 {confidence_note}
+{confidence_notes.get(confidence, '')}
+
+📈 Sinyal Gücü: %{result.get('overall_signal_strength', 0):.0f}
+📊 Risk/Ödül: {result.get('risk_reward_ratio', 0):.2f}
         """.strip()
         
         return text
     
-    def get_variables(self) -> FuzzyVariables:
+    def get_variables(self) -> AdvancedFuzzyVariables:
         """Bulanık değişkenleri döndürür."""
         return self.variables
     
@@ -409,37 +561,44 @@ class FuzzyTradingEngine:
         return self.fuzzy_rules.get_rule_count()
 
 
-# Test senaryoları
+# Geriye uyumluluk
+FuzzyTradingEngine = AdvancedFuzzyTradingEngine
+
+
 def run_test_scenarios():
     """Örnek senaryolarla sistemi test eder."""
-    engine = FuzzyTradingEngine()
+    engine = AdvancedFuzzyTradingEngine()
     
     scenarios = [
-        # (isim, volatilite, rsi, duygu, panik)
-        ("Mükemmel Dip Alım", 15, 22, 0.6, 10),
-        ("Normal Piyasa", 40, 50, 0.0, 25),
-        ("Panikli Satış", 75, 78, -0.7, 85),
-        ("Aşırı Alımda Tepe", 60, 82, 0.2, 45),
-        ("Kontrarian Fırsat", 50, 18, -0.3, 90),
-        ("Sakin Boğa Piyasası", 20, 55, 0.5, 15),
-        ("Volatil Korku", 85, 35, -0.5, 70),
+        ("Mükemmel Dip Alım", 15, 22, 0.6, 10, 60, 50, 10),
+        ("Normal Piyasa", 40, 50, 0.0, 25, 0, 50, 50),
+        ("Panikli Satış", 75, 78, -0.7, 85, -70, 50, 80),
+        ("Konservatif Kullanıcı", 40, 35, 0.3, 20, 30, 25, 30),
+        ("Agresif Kullanıcı", 50, 25, 0.4, 40, 50, 85, 20),
+        ("Aşırı Exposure", 30, 55, 0.2, 15, 40, 50, 95),
+        ("Boş Portföy Fırsatı", 25, 20, 0.5, 10, 50, 50, 5),
     ]
     
     print("=" * 80)
-    print("BULANIK MANTIK KRİPTO AL/SAT SİSTEMİ - TEST SENARYOLARI")
+    print("GELİŞMİŞ BULANIK MANTIK KRİPTO AL/SAT SİSTEMİ - TEST")
+    print(f"Toplam Kural Sayısı: {engine.get_rule_count()}")
     print("=" * 80)
     
-    for name, vol, rsi, sent, panic in scenarios:
+    for name, vol, rsi, sent, panic, trend, risk_tol, exposure in scenarios:
         print(f"\n📌 Senaryo: {name}")
-        print(f"   Girdiler: Volatilite={vol}%, RSI={rsi}, Duygu={sent:+.1f}, Panik={panic}%")
+        print(f"   Girdiler: Vol={vol}%, RSI={rsi}, Duygu={sent:+.1f}, "
+              f"Panik={panic}%, Trend={trend}, RiskTol={risk_tol}, Exp={exposure}%")
         
-        result = engine.evaluate(vol, rsi, sent, panic)
+        result = engine.evaluate(vol, rsi, sent, panic, trend, risk_tol, exposure)
         
-        print(f"   ➡️ Karar: {result['decision_emoji']} {result['decision']} "
+        print(f"   ➡️ {result['decision_emoji']} {result['decision']} "
               f"(Skor: {result['decision_score']:.1f})")
-        print(f"   ➡️ Risk: {result['risk_emoji']} {result['risk']} "
+        print(f"   ➡️ {result['risk_emoji']} Risk: {result['risk']} "
               f"(Skor: {result['risk_score']:.1f})")
-        print(f"   ➡️ Güven: {result['confidence']:.0%}")
+        print(f"   ➡️ {result['position_size_emoji']} Pozisyon: {result['position_size']} "
+              f"(%{result['position_percentage']})")
+        print(f"   ➡️ {result['confidence_emoji']} Güven: {result['confidence']} "
+              f"(Skor: {result['confidence_score']:.1f})")
         
         print("-" * 40)
 

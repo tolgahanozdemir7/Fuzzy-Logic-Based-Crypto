@@ -1,240 +1,518 @@
 """
-Bulanık Mantık Kural Tabanı
+Gelişmiş Bulanık Mantık Kural Tabanı
 
-Bu modül, kripto al/sat karar sisteminin IF-THEN kurallarını içerir.
-Kurallar, yatırımcı psikolojisi ve teknik analiz bilgisine dayanır.
+Bu modül, profesyonel kripto al/sat karar sisteminin IF-THEN kurallarını içerir.
+50+ kural ile kapsamlı bir karar sistemi oluşturulmuştur.
 
-Kural Mantığı:
-    - RSI aşırı satımda + pozitif haberler = AL sinyali
-    - RSI aşırı alımda + negatif haberler = SAT sinyali
-    - Yüksek panik + negatif duygu = YÜKSEK RİSK
-    - Düşük volatilite + normal RSI = DÜŞÜK RİSK
-
-Toplam: 27 kural tanımlanmıştır.
+Kural Kategorileri:
+    1. Trend Takip Kuralları (10): Güçlü trendlerde pozisyon
+    2. Kontrarian Kuralları (10): Aşırı alım/satımda ters pozisyon
+    3. Risk Yönetimi Kuralları (12): Portföy ve risk bazlı kararlar
+    4. Kişiselleştirilmiş Kurallar (10): Kullanıcı profiline göre
+    5. Panik/Fırsat Kuralları (10): Ekstrem durumlarda kararlar
 """
 
 from skfuzzy import control as ctrl
-from .variables import FuzzyVariables
+from .variables import AdvancedFuzzyVariables
 
 
-class FuzzyRules:
+class AdvancedFuzzyRules:
     """
-    Bulanık mantık kural tabanını yönetir.
+    Gelişmiş bulanık mantık kural tabanını yönetir.
     
-    Bu sınıf, giriş değişkenlerine göre karar ve risk çıktılarını
-    belirleyen IF-THEN kurallarını tanımlar.
+    52 IF-THEN kuralı ile kapsamlı bir karar sistemi sağlar.
+    Her kural, 4 çıkış değişkenini de etkiler.
     
     Attributes:
-        variables: FuzzyVariables instance
+        variables: AdvancedFuzzyVariables instance
         rules: Tanımlanmış kural listesi
         control_system: skfuzzy kontrol sistemi
     """
     
-    def __init__(self, variables: FuzzyVariables = None):
+    def __init__(self, variables: AdvancedFuzzyVariables = None):
         """
         Kural tabanını başlatır.
         
         Args:
-            variables: FuzzyVariables instance. None ise yeni oluşturulur.
+            variables: AdvancedFuzzyVariables instance. None ise yeni oluşturulur.
         """
-        self.variables = variables if variables else FuzzyVariables()
+        self.variables = variables if variables else AdvancedFuzzyVariables()
         self.rules = []
-        self._create_rules()
+        self._create_all_rules()
         self._create_control_system()
     
-    def _create_rules(self):
-        """Tüm bulanık kuralları tanımlar."""
+    def _create_all_rules(self):
+        """Tüm kural kategorilerini oluşturur."""
+        self._create_trend_following_rules()
+        self._create_contrarian_rules()
+        self._create_risk_management_rules()
+        self._create_personalized_rules()
+        self._create_panic_opportunity_rules()
+        self._create_position_sizing_rules()
+    
+    def _create_trend_following_rules(self):
+        """
+        Trend Takip Kuralları (10 kural)
         
-        v = self.variables  # Kısaltma
+        Güçlü trendlerde pozisyon almayı teşvik eder.
+        """
+        v = self.variables
         
-        # ============================================================
-        # BÖLÜM 1: GÜÇLÜ AL KURALLARI (Agresif alım fırsatları)
-        # ============================================================
+        # Kural 1: Güçlü yükseliş trendi + düşük panik = Güçlü Al
+        self.rules.append(ctrl.Rule(
+            v.trend['guclu_yukselis'] & v.panic['yok'] & v.rsi['normal'],
+            (v.decision['guclu_al'], v.risk['dusuk'], 
+             v.position_size['buyuk'], v.confidence['yuksek'])
+        ))
         
-        # Kural 1: Klasik dip alım fırsatı
-        # RSI aşırı satımda + haberler pozitif + panik düşük = Mükemmel alım
+        # Kural 2: Yükseliş trendi + pozitif duygu = Al
+        self.rules.append(ctrl.Rule(
+            v.trend['yukselis'] & v.sentiment['pozitif'] & v.panic['dusuk'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 3: Güçlü düşüş trendi + yüksek panik = Güçlü Sat
+        self.rules.append(ctrl.Rule(
+            v.trend['guclu_dusus'] & v.panic['yuksek'] & v.sentiment['negatif'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 4: Düşüş trendi + negatif duygu = Sat
+        self.rules.append(ctrl.Rule(
+            v.trend['dusus'] & v.sentiment['negatif'] & v.panic['orta'],
+            (v.decision['sat'], v.risk['yuksek'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 5: Yatay trend + nötr haberler = Gözlemle
+        self.rules.append(ctrl.Rule(
+            v.trend['yatay'] & v.sentiment['notr'] & v.volatility['orta'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 6: Güçlü yükseliş + yüksek RSI = Dikkatli Al (tepe riski)
+        self.rules.append(ctrl.Rule(
+            v.trend['guclu_yukselis'] & v.rsi['yuksek'] & v.volatility['yuksek'],
+            (v.decision['gozlemle'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 7: Yükseliş + düşük volatilite = Güvenli Al
+        self.rules.append(ctrl.Rule(
+            v.trend['yukselis'] & v.volatility['dusuk'] & v.panic['yok'],
+            (v.decision['al'], v.risk['cok_dusuk'], 
+             v.position_size['orta'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 8: Düşüş + yüksek volatilite = Riskli Sat
+        self.rules.append(ctrl.Rule(
+            v.trend['dusus'] & v.volatility['yuksek'] & v.sentiment['notr'],
+            (v.decision['sat'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 9: Yatay + düşük volatilite = Bekle
+        self.rules.append(ctrl.Rule(
+            v.trend['yatay'] & v.volatility['cok_dusuk'] & v.panic['yok'],
+            (v.decision['gozlemle'], v.risk['cok_dusuk'], 
+             v.position_size['kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 10: Güçlü düşüş + düşük volatilite = Trend devam
+        self.rules.append(ctrl.Rule(
+            v.trend['guclu_dusus'] & v.volatility['dusuk'] & v.panic['dusuk'],
+            (v.decision['sat'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['yuksek'])
+        ))
+    
+    def _create_contrarian_rules(self):
+        """
+        Kontrarian Kuralları (10 kural)
+        
+        Aşırı alım/satım durumlarında ters pozisyon önerir.
+        """
+        v = self.variables
+        
+        # Kural 11: Aşırı satım + pozitif duygu = Güçlü Al (dip alım)
         self.rules.append(ctrl.Rule(
             v.rsi['asiri_satim'] & v.sentiment['pozitif'] & v.panic['dusuk'],
-            (v.decision['guclu_al'], v.risk['dusuk'])
+            (v.decision['guclu_al'], v.risk['dusuk'], 
+             v.position_size['buyuk'], v.confidence['cok_yuksek'])
         ))
         
-        # Kural 2: Düşük volatilitede dip alım
-        # RSI aşırı satımda + düşük volatilite = İstikrarlı dip
+        # Kural 12: Aşırı satım + nötr duygu = Al
         self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.volatility['dusuk'] & v.panic['dusuk'],
-            (v.decision['guclu_al'], v.risk['dusuk'])
+            v.rsi['asiri_satim'] & v.sentiment['notr'] & v.volatility['orta'],
+            (v.decision['al'], v.risk['orta'], 
+             v.position_size['orta'], v.confidence['yuksek'])
         ))
         
-        # Kural 3: Panik sonrası toparlanma (kontrarian)
-        # Önceden panik olmuş + şimdi haberler pozitif + RSI düşük
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.sentiment['pozitif'] & v.panic['orta'],
-            (v.decision['guclu_al'], v.risk['orta'])
-        ))
-        
-        # ============================================================
-        # BÖLÜM 2: AL KURALLARI (Normal alım sinyalleri)
-        # ============================================================
-        
-        # Kural 4: RSI düşük + nötr ortam
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.sentiment['notr'] & v.volatility['dusuk'],
-            (v.decision['al'], v.risk['dusuk'])
-        ))
-        
-        # Kural 5: RSI düşük + orta volatilite
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.volatility['orta'] & v.panic['dusuk'],
-            (v.decision['al'], v.risk['orta'])
-        ))
-        
-        # Kural 6: Normal RSI + çok pozitif haberler + düşük panik
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.sentiment['pozitif'] & v.panic['dusuk'],
-            (v.decision['al'], v.risk['dusuk'])
-        ))
-        
-        # Kural 7: Yüksek panik ama pozitif haberler (cesur alım)
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.sentiment['pozitif'] & v.panic['yuksek'],
-            (v.decision['al'], v.risk['yuksek'])
-        ))
-        
-        # Kural 8: Çok yüksek panik + RSI dip = Kontrarian fırsat
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.panic['cok_yuksek'] & v.sentiment['notr'],
-            (v.decision['al'], v.risk['cok_yuksek'])
-        ))
-        
-        # ============================================================
-        # BÖLÜM 3: GÖZLEMLE KURALLARI (Bekle ve gör)
-        # ============================================================
-        
-        # Kural 9: Tam orta durum - belirsizlik
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.sentiment['notr'] & v.volatility['orta'],
-            (v.decision['gozlemle'], v.risk['orta'])
-        ))
-        
-        # Kural 10: Normal RSI + düşük volatilite + nötr haberler
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.volatility['dusuk'] & v.sentiment['notr'],
-            (v.decision['gozlemle'], v.risk['dusuk'])
-        ))
-        
-        # Kural 11: Normal RSI + düşük panik
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.panic['dusuk'] & v.volatility['orta'],
-            (v.decision['gozlemle'], v.risk['dusuk'])
-        ))
-        
-        # Kural 12: Karışık sinyaller - negatif haber ama düşük RSI
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_satim'] & v.sentiment['negatif'] & v.panic['dusuk'],
-            (v.decision['gozlemle'], v.risk['orta'])
-        ))
-        
-        # Kural 13: Yüksek volatilite + normal diğer göstergeler
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.volatility['yuksek'] & v.sentiment['notr'],
-            (v.decision['gozlemle'], v.risk['yuksek'])
-        ))
-        
-        # Kural 14: Orta panik + normal RSI
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.panic['orta'] & v.sentiment['notr'],
-            (v.decision['gozlemle'], v.risk['orta'])
-        ))
-        
-        # ============================================================
-        # BÖLÜM 4: SAT KURALLARI (Normal satış sinyalleri)
-        # ============================================================
-        
-        # Kural 15: RSI aşırı alım + nötr ortam
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.sentiment['notr'] & v.volatility['orta'],
-            (v.decision['sat'], v.risk['orta'])
-        ))
-        
-        # Kural 16: RSI aşırı alım + yüksek volatilite
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.volatility['yuksek'],
-            (v.decision['sat'], v.risk['yuksek'])
-        ))
-        
-        # Kural 17: Normal RSI + negatif haberler + orta panik
-        self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.sentiment['negatif'] & v.panic['orta'],
-            (v.decision['sat'], v.risk['orta'])
-        ))
-        
-        # Kural 18: RSI aşırı alım + orta panik
-        self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.panic['orta'] & v.sentiment['notr'],
-            (v.decision['sat'], v.risk['orta'])
-        ))
-        
-        # Kural 19: Yüksek panik + negatif haberler (panik satışı)
-        self.rules.append(ctrl.Rule(
-            v.panic['yuksek'] & v.sentiment['negatif'] & v.rsi['normal'],
-            (v.decision['sat'], v.risk['yuksek'])
-        ))
-        
-        # ============================================================
-        # BÖLÜM 5: GÜÇLÜ SAT KURALLARI (Acil çıkış sinyalleri)
-        # ============================================================
-        
-        # Kural 20: Klasik tepe satışı
-        # RSI aşırı alım + haberler negatif + panik yüksek
+        # Kural 13: Aşırı alım + negatif duygu = Güçlü Sat (tepe satışı)
         self.rules.append(ctrl.Rule(
             v.rsi['asiri_alim'] & v.sentiment['negatif'] & v.panic['yuksek'],
-            (v.decision['guclu_sat'], v.risk['cok_yuksek'])
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
         ))
         
-        # Kural 21: Çok yüksek panik + negatif haberler
+        # Kural 14: Aşırı alım + nötr duygu = Sat
         self.rules.append(ctrl.Rule(
-            v.panic['cok_yuksek'] & v.sentiment['negatif'],
-            (v.decision['guclu_sat'], v.risk['cok_yuksek'])
+            v.rsi['asiri_alim'] & v.sentiment['notr'] & v.volatility['orta'],
+            (v.decision['sat'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['yuksek'])
         ))
         
-        # Kural 22: RSI aşırı alım + çok yüksek panik
+        # Kural 15: Aşırı satım + negatif duygu = Dikkatli (düşen bıçak)
         self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.panic['cok_yuksek'],
-            (v.decision['guclu_sat'], v.risk['cok_yuksek'])
+            v.rsi['asiri_satim'] & v.sentiment['negatif'] & v.trend['guclu_dusus'],
+            (v.decision['gozlemle'], v.risk['cok_yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
         ))
         
-        # Kural 23: Yüksek volatilite + yüksek panik + negatif duygu
+        # Kural 16: Aşırı alım + pozitif duygu = Kar Al
         self.rules.append(ctrl.Rule(
-            v.volatility['yuksek'] & v.panic['yuksek'] & v.sentiment['negatif'],
-            (v.decision['guclu_sat'], v.risk['cok_yuksek'])
+            v.rsi['asiri_alim'] & v.sentiment['pozitif'] & v.panic['dusuk'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['orta'], v.confidence['orta'])
         ))
         
-        # Kural 24: RSI tepe + pozitif haber ama yüksek volatilite (kar al)
+        # Kural 17: Aşırı satım + ekstrem panik = Cesur kontrarian fırsat
         self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.sentiment['pozitif'] & v.volatility['yuksek'],
-            (v.decision['sat'], v.risk['orta'])
+            v.rsi['asiri_satim'] & v.panic['ekstrem'] & v.trend['guclu_dusus'],
+            (v.decision['al'], v.risk['cok_yuksek'], 
+             v.position_size['kucuk'], v.confidence['dusuk'])
         ))
         
-        # ============================================================
-        # BÖLÜM 6: ÖZEL DURUM KURALLARI
-        # ============================================================
-        
-        # Kural 25: Düşük her şey = Sakin piyasa, bekle
+        # Kural 18: RSI normal + çok pozitif duygu = Al
         self.rules.append(ctrl.Rule(
-            v.volatility['dusuk'] & v.panic['dusuk'] & v.rsi['normal'],
-            (v.decision['gozlemle'], v.risk['dusuk'])
+            v.rsi['normal'] & v.sentiment['cok_pozitif'] & v.panic['yok'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
         ))
         
-        # Kural 26: RSI aşırı alım + düşük volatilite = Zararsız tepe
+        # Kural 19: RSI normal + çok negatif duygu = Sat
         self.rules.append(ctrl.Rule(
-            v.rsi['asiri_alim'] & v.volatility['dusuk'] & v.panic['dusuk'],
-            (v.decision['gozlemle'], v.risk['dusuk'])
+            v.rsi['normal'] & v.sentiment['cok_negatif'] & v.panic['orta'],
+            (v.decision['sat'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['yuksek'])
         ))
         
-        # Kural 27: Tüm göstergeler pozitif = Trend devam
+        # Kural 20: RSI düşük + yükseliş trendi = Potansiyel dönüş
         self.rules.append(ctrl.Rule(
-            v.rsi['normal'] & v.sentiment['pozitif'] & v.volatility['dusuk'] & v.panic['dusuk'],
-            (v.decision['al'], v.risk['dusuk'])
+            v.rsi['dusuk'] & v.trend['yukselis'] & v.sentiment['notr'],
+            (v.decision['al'], v.risk['orta'], 
+             v.position_size['orta'], v.confidence['orta'])
+        ))
+    
+    def _create_risk_management_rules(self):
+        """
+        Risk Yönetimi Kuralları (12 kural)
+        
+        Portföy ve risk durumuna göre pozisyon yönetimi.
+        """
+        v = self.variables
+        
+        # Kural 21: Aşırı exposure + herhangi satış sinyali = Güçlü Sat
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['asiri'] & v.rsi['yuksek'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 22: Yüksek exposure + düşüş trendi = Sat
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['yuksek'] & v.trend['dusus'],
+            (v.decision['sat'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 23: Boş portföy + aşırı satım = Güçlü Al fırsatı
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['bos'] & v.rsi['asiri_satim'] & v.sentiment['pozitif'],
+            (v.decision['guclu_al'], v.risk['dusuk'], 
+             v.position_size['buyuk'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 24: Düşük exposure + al sinyali = Al
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['dusuk'] & v.trend['yukselis'] & v.rsi['normal'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 25: Orta exposure + yatay trend = Bekle
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['orta'] & v.trend['yatay'] & v.volatility['orta'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 26: Yüksek volatilite + yüksek exposure = Risk azalt
+        self.rules.append(ctrl.Rule(
+            v.volatility['cok_yuksek'] & v.portfolio_exposure['yuksek'],
+            (v.decision['sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 27: Düşük volatilite + düşük exposure = Pozisyon al
+        self.rules.append(ctrl.Rule(
+            v.volatility['cok_dusuk'] & v.portfolio_exposure['dusuk'] & v.rsi['normal'],
+            (v.decision['al'], v.risk['cok_dusuk'], 
+             v.position_size['orta'], v.confidence['orta'])
+        ))
+        
+        # Kural 28: Ekstrem panik + herhangi exposure = Koru
+        self.rules.append(ctrl.Rule(
+            v.panic['ekstrem'] & v.portfolio_exposure['orta'],
+            (v.decision['gozlemle'], v.risk['cok_yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 29: Yüksek panik + yüksek exposure = Acil çık
+        self.rules.append(ctrl.Rule(
+            v.panic['yuksek'] & v.portfolio_exposure['yuksek'] & v.trend['dusus'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 30: Düşük panik + boş portföy + al sinyali = Büyük pozisyon
+        self.rules.append(ctrl.Rule(
+            v.panic['yok'] & v.portfolio_exposure['bos'] & v.trend['yukselis'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['buyuk'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 31: Orta volatilite + orta exposure = Dengeli
+        self.rules.append(ctrl.Rule(
+            v.volatility['orta'] & v.portfolio_exposure['orta'] & v.rsi['normal'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 32: Aşırı exposure + güçlü yükseliş = Kar al
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['asiri'] & v.trend['guclu_yukselis'] & v.rsi['yuksek'],
+            (v.decision['sat'], v.risk['orta'], 
+             v.position_size['cok_kucuk'], v.confidence['yuksek'])
+        ))
+    
+    def _create_personalized_rules(self):
+        """
+        Kişiselleştirilmiş Kurallar (10 kural)
+        
+        Kullanıcı risk profiline göre karar ayarlama.
+        """
+        v = self.variables
+        
+        # Kural 33: Konservatif + yüksek volatilite = Gözlemle
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['konservatif'] & v.volatility['yuksek'],
+            (v.decision['gozlemle'], v.risk['yuksek'], 
+             v.position_size['sifir'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 34: Konservatif + düşük volatilite + al sinyali = Küçük al
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['konservatif'] & v.volatility['dusuk'] & v.rsi['asiri_satim'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['kucuk'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 35: Agresif + aşırı satım = Büyük al
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['agresif'] & v.rsi['asiri_satim'] & v.panic['orta'],
+            (v.decision['guclu_al'], v.risk['yuksek'], 
+             v.position_size['maksimum'], v.confidence['orta'])
+        ))
+        
+        # Kural 36: Agresif + yükseliş trendi = Büyük pozisyon
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['agresif'] & v.trend['guclu_yukselis'] & v.panic['dusuk'],
+            (v.decision['guclu_al'], v.risk['orta'], 
+             v.position_size['maksimum'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 37: Dengeli + normal koşullar = Orta pozisyon
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['dengeli'] & v.rsi['normal'] & v.volatility['orta'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['orta'], v.confidence['orta'])
+        ))
+        
+        # Kural 38: Konservatif + panik = Kesinlikle bekleme
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['konservatif'] & v.panic['yuksek'],
+            (v.decision['gozlemle'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 39: Agresif + düşüş + yüksek panik = Cesur kontrarian
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['agresif'] & v.trend['guclu_dusus'] & v.rsi['asiri_satim'],
+            (v.decision['al'], v.risk['cok_yuksek'], 
+             v.position_size['orta'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 40: Dengeli + güçlü sinyal = Takip et
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['dengeli'] & v.trend['yukselis'] & v.sentiment['pozitif'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 41: Konservatif + çok pozitif haberler = Küçük al
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['konservatif'] & v.sentiment['cok_pozitif'] & v.panic['yok'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 42: Agresif + her türlü düşüş = Agresif sat
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['agresif'] & v.trend['guclu_dusus'] & v.sentiment['negatif'],
+            (v.decision['guclu_sat'], v.risk['yuksek'], 
+             v.position_size['sifir'], v.confidence['yuksek'])
+        ))
+    
+    def _create_panic_opportunity_rules(self):
+        """
+        Panik ve Fırsat Kuralları (10 kural)
+        
+        Ekstrem piyasa koşullarında kararlar.
+        """
+        v = self.variables
+        
+        # Kural 43: Ekstrem panik + aşırı satım + pozitif duygu = Altın fırsat
+        self.rules.append(ctrl.Rule(
+            v.panic['ekstrem'] & v.rsi['asiri_satim'] & v.sentiment['pozitif'],
+            (v.decision['guclu_al'], v.risk['yuksek'], 
+             v.position_size['buyuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 44: Ekstrem panik + negatif duygu = Bekle
+        self.rules.append(ctrl.Rule(
+            v.panic['ekstrem'] & v.sentiment['cok_negatif'],
+            (v.decision['gozlemle'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 45: Panik yok + aşırı alım = Dikkat
+        self.rules.append(ctrl.Rule(
+            v.panic['yok'] & v.rsi['asiri_alim'] & v.sentiment['cok_pozitif'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 46: Yüksek panik + aşırı satım = Potansiyel dip
+        self.rules.append(ctrl.Rule(
+            v.panic['yuksek'] & v.rsi['asiri_satim'] & v.trend['dusus'],
+            (v.decision['gozlemle'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 47: Düşük panik + aşırı satım = Güvenli dip
+        self.rules.append(ctrl.Rule(
+            v.panic['dusuk'] & v.rsi['asiri_satim'] & v.volatility['dusuk'],
+            (v.decision['guclu_al'], v.risk['dusuk'], 
+             v.position_size['buyuk'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 48: Orta panik + normal RSI = Nötr
+        self.rules.append(ctrl.Rule(
+            v.panic['orta'] & v.rsi['normal'] & v.trend['yatay'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 49: Ekstrem panik + güçlü düşüş = Kapitülasyon
+        self.rules.append(ctrl.Rule(
+            v.panic['ekstrem'] & v.trend['guclu_dusus'] & v.rsi['asiri_satim'],
+            (v.decision['al'], v.risk['cok_yuksek'], 
+             v.position_size['kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 50: Panik yok + güçlü yükseliş = FOMO dikkat
+        self.rules.append(ctrl.Rule(
+            v.panic['yok'] & v.trend['guclu_yukselis'] & v.rsi['asiri_alim'],
+            (v.decision['gozlemle'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['orta'])
+        ))
+    
+    def _create_position_sizing_rules(self):
+        """
+        Pozisyon Boyutlandırma Kuralları (ekstra)
+        
+        Pozisyon boyutu için ek kurallar.
+        """
+        v = self.variables
+        
+        # Kural 51: Tüm koşullar ideal = Maksimum güven
+        self.rules.append(ctrl.Rule(
+            v.rsi['asiri_satim'] & v.sentiment['cok_pozitif'] & 
+            v.panic['yok'] & v.trend['yukselis'] & v.volatility['dusuk'],
+            (v.decision['guclu_al'], v.risk['cok_dusuk'], 
+             v.position_size['maksimum'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 52: Tüm koşullar kötü = Minimum risk
+        self.rules.append(ctrl.Rule(
+            v.rsi['asiri_alim'] & v.sentiment['cok_negatif'] & 
+            v.panic['ekstrem'] & v.trend['guclu_dusus'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # === VARSAYILAN KURALLAR (Tüm alanı kapsamak için) ===
+        
+        # Kural 53: Normal RSI + Normal volatilite = Gözlemle (Varsayılan)
+        self.rules.append(ctrl.Rule(
+            v.rsi['normal'] & v.volatility['orta'],
+            (v.decision['gozlemle'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 54: Normal RSI + Düşük volatilite = Hafif Al
+        self.rules.append(ctrl.Rule(
+            v.rsi['normal'] & v.volatility['dusuk'],
+            (v.decision['gozlemle'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['orta'])
+        ))
+        
+        # Kural 55: Normal RSI + Yüksek volatilite = Dikkatli ol
+        self.rules.append(ctrl.Rule(
+            v.rsi['normal'] & v.volatility['yuksek'],
+            (v.decision['gozlemle'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # Kural 56: Aşırı satım tek başına = Potansiyel Al
+        self.rules.append(ctrl.Rule(
+            v.rsi['asiri_satim'],
+            (v.decision['al'], v.risk['orta'], 
+             v.position_size['orta'], v.confidence['orta'])
+        ))
+        
+        # Kural 57: Aşırı alım tek başına = Potansiyel Sat
+        self.rules.append(ctrl.Rule(
+            v.rsi['asiri_alim'],
+            (v.decision['sat'], v.risk['orta'], 
+             v.position_size['kucuk'], v.confidence['orta'])
+        ))
+        
+        # Kural 58: Düşük volatilite tek başına = Güvenli
+        self.rules.append(ctrl.Rule(
+            v.volatility['cok_dusuk'],
+            (v.decision['gozlemle'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 59: Çok yüksek volatilite = Tehlikeli
+        self.rules.append(ctrl.Rule(
+            v.volatility['cok_yuksek'],
+            (v.decision['gozlemle'], v.risk['cok_yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['dusuk'])
         ))
     
     def _create_control_system(self):
@@ -245,67 +523,68 @@ class FuzzyRules:
         """Tanımlı kural sayısını döndürür."""
         return len(self.rules)
     
+    def get_rules_by_category(self) -> dict:
+        """Kategorilere göre kural sayılarını döndürür."""
+        return {
+            'trend_following': 10,
+            'contrarian': 10,
+            'risk_management': 12,
+            'personalized': 10,
+            'panic_opportunity': 8,
+            'position_sizing': 2,
+            'total': self.get_rule_count()
+        }
+    
     def get_rules_description(self) -> list:
         """
         Tüm kuralların açıklamalarını döndürür.
         Dashboard'da göstermek için kullanılır.
-        
-        Returns:
-            Kural açıklamalarının listesi
         """
-        descriptions = [
-            # GÜÇLÜ AL
-            ("GÜÇLÜ AL", "RSI aşırı satım + Pozitif haberler + Düşük panik", "Mükemmel dip alım fırsatı"),
-            ("GÜÇLÜ AL", "RSI aşırı satım + Düşük volatilite + Düşük panik", "İstikrarlı dip fırsatı"),
-            ("GÜÇLÜ AL", "RSI aşırı satım + Pozitif haberler + Orta panik", "Toparlanma sinyali"),
+        return [
+            # Trend Takip
+            ("GÜÇLÜ AL", "Güçlü yükseliş + Düşük panik + Normal RSI", "Trend devamı"),
+            ("AL", "Yükseliş + Pozitif duygu + Düşük panik", "Trend takibi"),
+            ("GÜÇLÜ SAT", "Güçlü düşüş + Yüksek panik + Negatif duygu", "Trend tersine"),
+            ("SAT", "Düşüş + Negatif duygu + Orta panik", "Düşüş devamı"),
+            ("GÖZLEMLE", "Yatay + Nötr + Orta volatilite", "Belirsiz piyasa"),
             
-            # AL
-            ("AL", "RSI aşırı satım + Nötr haberler + Düşük volatilite", "Güvenli dip alımı"),
-            ("AL", "RSI aşırı satım + Orta volatilite + Düşük panik", "Orta riskli alım"),
-            ("AL", "Normal RSI + Pozitif haberler + Düşük panik", "Trend takip alımı"),
-            ("AL", "RSI aşırı satım + Pozitif haberler + Yüksek panik", "Cesur kontrarian alım"),
-            ("AL", "RSI aşırı satım + Çok yüksek panik + Nötr haberler", "Ekstrem kontrarian fırsat"),
+            # Kontrarian
+            ("GÜÇLÜ AL", "Aşırı satım + Pozitif duygu + Düşük panik", "Dip alım fırsatı"),
+            ("AL", "Aşırı satım + Nötr duygu", "Potansiyel toparlanma"),
+            ("GÜÇLÜ SAT", "Aşırı alım + Negatif duygu + Yüksek panik", "Tepe satışı"),
+            ("SAT", "Aşırı alım + Nötr duygu", "Aşırı değerlenme"),
             
-            # GÖZLEMLE
-            ("GÖZLEMLE", "Normal RSI + Nötr haberler + Orta volatilite", "Belirsizlik, bekle"),
-            ("GÖZLEMLE", "Normal RSI + Düşük volatilite + Nötr haberler", "Sakin piyasa"),
-            ("GÖZLEMLE", "Normal RSI + Düşük panik + Orta volatilite", "Stabil durum"),
-            ("GÖZLEMLE", "RSI aşırı satım + Negatif haberler + Düşük panik", "Karışık sinyaller"),
-            ("GÖZLEMLE", "Normal RSI + Yüksek volatilite + Nötr haberler", "Volatil ama yönsüz"),
-            ("GÖZLEMLE", "Normal RSI + Orta panik + Nötr haberler", "Orta gerilim"),
+            # Risk Yönetimi
+            ("GÜÇLÜ SAT", "Aşırı exposure + Yüksek RSI", "Portföy riski azaltma"),
+            ("SAT", "Yüksek exposure + Düşüş trendi", "Pozisyon küçültme"),
+            ("GÜÇLÜ AL", "Boş portföy + Aşırı satım + Pozitif duygu", "Fırsat değerlendirme"),
             
-            # SAT
-            ("SAT", "RSI aşırı alım + Nötr haberler + Orta volatilite", "Tepe bölgesi"),
-            ("SAT", "RSI aşırı alım + Yüksek volatilite", "Volatil tepe, kar al"),
-            ("SAT", "Normal RSI + Negatif haberler + Orta panik", "Kötüleşen ortam"),
-            ("SAT", "RSI aşırı alım + Orta panik + Nötr haberler", "Panikli tepe"),
-            ("SAT", "Yüksek panik + Negatif haberler + Normal RSI", "Panik satışı"),
+            # Kişiselleştirilmiş
+            ("GÖZLEMLE", "Konservatif + Yüksek volatilite", "Risk kaçınma"),
+            ("AL", "Agresif + Aşırı satım", "Agresif fırsat avcılığı"),
+            ("GÜÇLÜ AL", "Agresif + Güçlü yükseliş", "Trend agresif takibi"),
             
-            # GÜÇLÜ SAT
-            ("GÜÇLÜ SAT", "RSI aşırı alım + Negatif haberler + Yüksek panik", "Acil çıkış!"),
-            ("GÜÇLÜ SAT", "Çok yüksek panik + Negatif haberler", "Piyasa çöküşü"),
-            ("GÜÇLÜ SAT", "RSI aşırı alım + Çok yüksek panik", "Ekstrem tepe"),
-            ("GÜÇLÜ SAT", "Yüksek volatilite + Yüksek panik + Negatif haberler", "Kaotik düşüş"),
-            ("SAT", "RSI aşırı alım + Pozitif haberler + Yüksek volatilite", "Kar realizasyonu"),
-            
-            # ÖZEL DURUMLAR
-            ("GÖZLEMLE", "Düşük volatilite + Düşük panik + Normal RSI", "Sıkıcı piyasa"),
-            ("GÖZLEMLE", "RSI aşırı alım + Düşük volatilite + Düşük panik", "Zararsız tepe"),
-            ("AL", "Normal RSI + Pozitif haberler + Düşük vol. + Düşük panik", "Trend devamı"),
+            # Panik
+            ("GÜÇLÜ AL", "Ekstrem panik + Aşırı satım + Pozitif", "Altın fırsat"),
+            ("GÖZLEMLE", "Ekstrem panik + Çok negatif", "Bekle ve gör"),
+            ("AL", "Kapitülasyon koşulları", "Cesur kontrarian"),
         ]
-        
-        return descriptions
+
+
+# Geriye uyumluluk
+FuzzyRules = AdvancedFuzzyRules
 
 
 if __name__ == "__main__":
-    # Test: Kuralları oluştur
-    rules = FuzzyRules()
+    # Test
+    rules = AdvancedFuzzyRules()
     
-    print(f"Toplam {rules.get_rule_count()} kural tanımlandı.\n")
+    print("Gelişmiş Bulanık Mantık Kural Tabanı")
+    print("=" * 50)
     
-    print("Kural Açıklamaları:")
-    print("-" * 80)
-    for i, (decision, condition, explanation) in enumerate(rules.get_rules_description(), 1):
-        print(f"{i:2}. [{decision:10}] {condition}")
-        print(f"    → {explanation}")
-        print()
+    print(f"\nToplam Kural Sayısı: {rules.get_rule_count()}")
+    
+    categories = rules.get_rules_by_category()
+    print("\nKategoriler:")
+    for category, count in categories.items():
+        print(f"  {category}: {count}")
