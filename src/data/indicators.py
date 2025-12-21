@@ -243,6 +243,123 @@ class TechnicalIndicators:
             'panic_level': round(panic_level, 2)
         }
     
+    def calculate_comprehensive_panic(self, prices: pd.Series, volumes: pd.Series = None,
+                                     rsi: float = None, volatility: float = None,
+                                     fear_greed_index: int = None) -> dict:
+        """
+        Kapsamlı panik seviyesi hesaplar.
+        
+        Birden fazla faktörü birleştirerek gerçekçi bir panik seviyesi üretir:
+        - Hacim sıçraması (varsa)
+        - Fiyat düşüşü (son 24 saat, 7 gün)
+        - Volatilite (yüksek volatilite = panik)
+        - RSI (aşırı satım = panik)
+        - Korku Endeksi (düşük = panik)
+        
+        Args:
+            prices: Fiyat serisi
+            volumes: Hacim serisi (opsiyonel)
+            rsi: RSI değeri (opsiyonel, hesaplanır)
+            volatility: Volatilite değeri (opsiyonel, hesaplanır)
+            fear_greed_index: Korku/Açgözlülük endeksi 0-100 (opsiyonel)
+        
+        Returns:
+            dict: Panik analizi
+                - panic_level: Genel panik seviyesi (0-100)
+                - volume_panic: Hacim bazlı panik
+                - price_panic: Fiyat düşüşü bazlı panik
+                - volatility_panic: Volatilite bazlı panik
+                - rsi_panic: RSI bazlı panik
+                - fear_panic: Korku endeksi bazlı panik
+                - breakdown: Her faktörün ağırlığı
+        """
+        panic_components = {}
+        weights = {}
+        
+        # 1. Hacim Panik (Ağırlık: 20%)
+        if volumes is not None and len(volumes) > 20:
+            vol_analysis = self.calculate_volume_spike(volumes, lookback_period=20)
+            volume_panic = vol_analysis['panic_level']
+            panic_components['volume'] = volume_panic
+            weights['volume'] = 0.20
+        else:
+            panic_components['volume'] = 0
+            weights['volume'] = 0
+        
+        # 2. Fiyat Düşüşü Panik (Ağırlık: 25%)
+        if len(prices) >= 7:
+            # Son 24 saat düşüş
+            price_change_24h = ((prices.iloc[-1] / prices.iloc[-2]) - 1) * 100 if len(prices) > 1 else 0
+            # Son 7 gün düşüş
+            price_change_7d = ((prices.iloc[-1] / prices.iloc[-7]) - 1) * 100 if len(prices) > 7 else 0
+            
+            # Düşüş ne kadar büyükse panik o kadar yüksek
+            # -5% = 25 panik, -10% = 50 panik, -20% = 100 panik
+            panic_24h = min(max(abs(min(price_change_24h, 0)) * 5, 0), 100)
+            panic_7d = min(max(abs(min(price_change_7d, 0)) * 2.5, 0), 100)
+            
+            price_panic = (panic_24h * 0.6 + panic_7d * 0.4)  # 24h daha önemli
+            panic_components['price'] = price_panic
+            weights['price'] = 0.25
+        else:
+            panic_components['price'] = 0
+            weights['price'] = 0
+        
+        # 3. Volatilite Panik (Ağırlık: 20%)
+        if volatility is None:
+            volatility = self.calculate_volatility(prices, period=20)
+        
+        # Yüksek volatilite = panik
+        # 0-30% = düşük panik, 30-60% = orta panik, 60%+ = yüksek panik
+        volatility_panic = min(max((volatility - 20) * 2, 0), 100)
+        panic_components['volatility'] = volatility_panic
+        weights['volatility'] = 0.20
+        
+        # 4. RSI Panik (Ağırlık: 15%)
+        if rsi is None:
+            rsi = self.calculate_rsi(prices, period=14)
+        
+        # Aşırı satım = panik
+        # RSI < 30 = yüksek panik, RSI 30-50 = orta panik, RSI > 50 = düşük panik
+        if rsi < 30:
+            rsi_panic = 100 - (rsi * 3.33)  # RSI 0 = 100 panik, RSI 30 = 0 panik
+        elif rsi < 50:
+            rsi_panic = (50 - rsi) * 2  # RSI 30 = 40 panik, RSI 50 = 0 panik
+        else:
+            rsi_panic = 0
+        
+        panic_components['rsi'] = rsi_panic
+        weights['rsi'] = 0.15
+        
+        # 5. Korku Endeksi Panik (Ağırlık: 20%)
+        if fear_greed_index is not None:
+            # Düşük korku endeksi = yüksek panik
+            # 0 = 100 panik, 25 = 50 panik, 50 = 0 panik
+            fear_panic = max(100 - (fear_greed_index * 2), 0)
+            panic_components['fear'] = fear_panic
+            weights['fear'] = 0.20
+        else:
+            panic_components['fear'] = 0
+            weights['fear'] = 0
+        
+        # Ağırlıklı ortalama hesapla
+        total_weight = sum(weights.values())
+        if total_weight > 0:
+            weighted_panic = sum(panic_components[k] * weights[k] for k in panic_components) / total_weight
+        else:
+            weighted_panic = 25.0  # Varsayılan
+        
+        return {
+            'panic_level': round(weighted_panic, 2),
+            'volume_panic': round(panic_components.get('volume', 0), 2),
+            'price_panic': round(panic_components.get('price', 0), 2),
+            'volatility_panic': round(panic_components.get('volatility', 0), 2),
+            'rsi_panic': round(panic_components.get('rsi', 0), 2),
+            'fear_panic': round(panic_components.get('fear', 0), 2),
+            'breakdown': {k: f"{v*100:.1f}%" for k, v in weights.items() if v > 0}
+        }
+
+    
     def calculate_sma(self, prices: pd.Series, period: int = None) -> float:
         """
         Basit Hareketli Ortalama (SMA) hesaplar.

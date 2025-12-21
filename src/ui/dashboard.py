@@ -37,7 +37,6 @@ try:
     from src.fuzzy.explainer import FuzzyExplainer
     from src.data.crypto_api import CryptoAPI
     from src.data.indicators import TechnicalIndicators
-    from src.data.sentiment import SentimentAnalyzer, MockNewsProvider
 except ImportError as e:
     st.error(f"❌ Modül yüklenemedi: {e}")
     st.info("Lütfen proje kök dizininden çalıştırın: streamlit run src/ui/dashboard.py")
@@ -606,21 +605,6 @@ def fetch_complete_data(coin_id: str) -> dict:
         volatility = indicators.calculate_volatility(prices, period=20)
         trend = indicators.calculate_trend(prices)
         
-        # Hacim analizi
-        if volumes.sum() > 0:
-            vol_analysis = indicators.calculate_volume_spike(volumes, lookback_period=20)
-            panic_level = vol_analysis['panic_level']
-            volume_ratio = vol_analysis['ratio']
-        else:
-            panic_level = 25.0
-            volume_ratio = 1.0
-        
-        # Bollinger ve MACD
-        bollinger = indicators.calculate_bollinger_bands(prices)
-        macd = indicators.calculate_macd(prices)
-        sma_20 = indicators.calculate_sma(prices, 20)
-        ema_20 = indicators.calculate_ema(prices, 20)
-        
         # 4. Fear & Greed Index (Korku/Açgözlülük Endeksi) - GERÇEK VERİ
         try:
             fng = api.get_fear_greed_index()
@@ -647,7 +631,33 @@ def fetch_complete_data(coin_id: str) -> dict:
             sentiment_positive = 50
             sentiment_negative = 50
         
-        # 5. Fiyat değişimleri
+        # 5. KAPSAMLI PANİK SEVİYESİ HESAPLAMA
+        # Hacim, fiyat düşüşü, volatilite, RSI ve korku endeksine dayalı
+        comprehensive_panic = indicators.calculate_comprehensive_panic(
+            prices=prices,
+            volumes=volumes if volumes.sum() > 0 else None,
+            rsi=rsi,
+            volatility=volatility,
+            fear_greed_index=fear_greed_value
+        )
+        
+        panic_level = comprehensive_panic['panic_level']
+        panic_breakdown = comprehensive_panic['breakdown']
+        
+        # Eski hacim analizi (opsiyonel, detay için)
+        if volumes.sum() > 0:
+            vol_analysis = indicators.calculate_volume_spike(volumes, lookback_period=20)
+            volume_ratio = vol_analysis['ratio']
+        else:
+            volume_ratio = 1.0
+        
+        # Bollinger ve MACD
+        bollinger = indicators.calculate_bollinger_bands(prices)
+        macd = indicators.calculate_macd(prices)
+        sma_20 = indicators.calculate_sma(prices, 20)
+        ema_20 = indicators.calculate_ema(prices, 20)
+        
+        # 6. Fiyat değişimleri
         current_price = prices.iloc[-1]
         price_1h_ago = prices.iloc[-2] if len(prices) > 1 else current_price
         price_24h_ago = prices.iloc[-24] if len(prices) > 24 else prices.iloc[0]
@@ -680,6 +690,12 @@ def fetch_complete_data(coin_id: str) -> dict:
             'volatility': round(volatility, 2),
             'trend': round(trend, 2),
             'panic_level': round(panic_level, 2),
+            'panic_breakdown': panic_breakdown,  # Panik bileşenleri
+            'volume_panic': comprehensive_panic['volume_panic'],
+            'price_panic': comprehensive_panic['price_panic'],
+            'volatility_panic': comprehensive_panic['volatility_panic'],
+            'rsi_panic': comprehensive_panic['rsi_panic'],
+            'fear_panic': comprehensive_panic['fear_panic'],
             'volume_ratio': round(volume_ratio, 2),
             
             # Ek göstergeler
@@ -1114,9 +1130,23 @@ def main():
         # Kullanıcı profili
         st.markdown("### 👤 Kullanıcı Profili")
         
+        # Slider değişikliğini takip et
+        prev_risk = st.session_state.risk_tolerance
+        prev_exposure = st.session_state.exposure
+        
         risk_tol = st.slider("Risk Toleransı", 0, 100, st.session_state.risk_tolerance,
-                             help="0: Çok konservatif → 100: Çok agresif")
+                             help="0: Çok konservatif → 100: Çok agresif",
+                             key="risk_slider")
+        
+        exposure = st.slider("Portföy Durumu", 0, 100, st.session_state.exposure,
+                            help="Mevcut kripto pozisyon yüzdesi",
+                            key="exposure_slider")
+        
+        # Değişiklik kontrolü
+        profile_changed = (risk_tol != prev_risk) or (exposure != prev_exposure)
+        
         st.session_state.risk_tolerance = risk_tol
+        st.session_state.exposure = exposure
         
         # Risk profil göstergesi
         if risk_tol < 35:
@@ -1125,10 +1155,6 @@ def main():
             st.caption("🎯 Agresif - Yüksek risk/getiri oranı kabul edilir")
         else:
             st.caption("⚖️ Dengeli - Orta riskli stratejiler uygulanır")
-        
-        exposure = st.slider("Portföy Durumu", 0, 100, st.session_state.exposure,
-                            help="Mevcut kripto pozisyon yüzdesi")
-        st.session_state.exposure = exposure
         
         if exposure > 70:
             st.caption("⚠️ Yüksek pozisyon - Risk yönetimi kritik")
@@ -1161,7 +1187,7 @@ def main():
             - Güven Seviyesi
             
             **Motor:**
-            - 52 IF-THEN Kural
+            - 59 IF-THEN Kural
             - Centroid Defuzzification
             - XAI Açıklamalar
             """)
@@ -1177,6 +1203,8 @@ Trend: {d.get('trend', 'N/A')}
 Korku End.: {d.get('fear_greed_value', 'N/A')}
 Panik: {d.get('panic_level', 'N/A')}%
 Volume Ratio: {d.get('volume_ratio', 'N/A')}
+Risk Tol.: {risk_tol}
+Exposure: {exposure}%
 Timestamp: {d.get('timestamp', 'N/A')}
                 """)
         
@@ -1185,7 +1213,23 @@ Timestamp: {d.get('timestamp', 'N/A')}
             st.success(f"✅ Son: {st.session_state.last_update.strftime('%H:%M:%S')}")
     
     # === ANA ANALİZ ===
-    if analyze or st.session_state.result is None:
+    # Profil değişti ve veri varsa, sadece motoru yeniden çalıştır
+    if profile_changed and st.session_state.data:
+        data = st.session_state.data
+        result = st.session_state.engine.evaluate(
+            volatility=data['volatility'],
+            rsi=data['rsi'],
+            sentiment=data['sentiment'],
+            panic_level=data['panic_level'],
+            trend=data['trend'],
+            user_risk_tolerance=risk_tol,
+            portfolio_exposure=exposure
+        )
+        st.session_state.result = result
+        st.session_state.last_update = datetime.now()
+    
+    # Yeni analiz butonu veya ilk yükleme
+    elif analyze or st.session_state.result is None:
         with st.spinner("🔄 Veriler çekiliyor ve analiz yapılıyor..."):
             data = fetch_complete_data(coin_id)
             
@@ -1316,7 +1360,7 @@ Timestamp: {d.get('timestamp', 'N/A')}
     st.markdown('''
     <div class="app-footer">
         <p>⚠️ Bu sistem yatırım tavsiyesi vermez. Kararlarınızı kendi araştırmanıza dayandırın.</p>
-        <p>Bulanık Mantık Kripto Al/Sat Sistemi v4.0 • 52 Kural • 7 Giriş • 4 Çıkış • Production Ready</p>
+        <p>Bulanık Mantık Kripto Al/Sat Sistemi v4.0 • 59 Kural • 7 Giriş • 4 Çıkış • Production Ready</p>
     </div>
     ''', unsafe_allow_html=True)
 
