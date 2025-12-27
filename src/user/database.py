@@ -52,7 +52,7 @@ class Database:
         self._initialized = True
     
     @contextmanager
-    def get_connection(self):
+    def get_connection(self) -> sqlite3.Connection:
         """Context manager ile güvenli bağlantı yönetimi."""
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
@@ -65,7 +65,7 @@ class Database:
         finally:
             conn.close()
     
-    def _create_tables(self):
+    def _create_tables(self) -> None:
         """Veritabanı tablolarını oluşturur."""
         with self.get_connection() as conn:
             cursor = conn.cursor()

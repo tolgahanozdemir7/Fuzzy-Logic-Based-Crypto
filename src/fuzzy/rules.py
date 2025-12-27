@@ -2,14 +2,15 @@
 Gelişmiş Bulanık Mantık Kural Tabanı
 
 Bu modül, profesyonel kripto al/sat karar sisteminin IF-THEN kurallarını içerir.
-50+ kural ile kapsamlı bir karar sistemi oluşturulmuştur.
+52 kural ile kapsamlı bir karar sistemi oluşturulmuştur.
 
 Kural Kategorileri:
     1. Trend Takip Kuralları (10): Güçlü trendlerde pozisyon
     2. Kontrarian Kuralları (10): Aşırı alım/satımda ters pozisyon
     3. Risk Yönetimi Kuralları (12): Portföy ve risk bazlı kararlar
     4. Kişiselleştirilmiş Kurallar (10): Kullanıcı profiline göre
-    5. Panik/Fırsat Kuralları (10): Ekstrem durumlarda kararlar
+    5. Panik/Fırsat Kuralları (8): Ekstrem durumlarda kararlar
+    6. Pozisyon Boyutlandırma Kuralları (2): Optimal pozisyon hesaplama
 """
 
 from skfuzzy import control as ctrl
@@ -513,6 +514,65 @@ class AdvancedFuzzyRules:
             v.volatility['cok_yuksek'],
             (v.decision['gozlemle'], v.risk['cok_yuksek'], 
              v.position_size['cok_kucuk'], v.confidence['dusuk'])
+        ))
+        
+        # === KULLANICI GİRDİSİ ÖNCELİKLİ KURALLAR ===
+        # Bu kurallar sadece kullanıcı girdilerine yanıt verir (yüksek öncelik)
+        
+        # Kural 60: AŞIRI EXPOSURE = AZALT (kullanıcı %70+ pozisyonda)
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['asiri'],
+            (v.decision['sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 61: YÜKSEK EXPOSURE + KONSERVATİF = GÜÇLÜ SAT
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['yuksek'] & v.user_risk_tolerance['konservatif'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 62: AŞIRI EXPOSURE + KONSERVATİF = ACİL ÇIKIŞ
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['asiri'] & v.user_risk_tolerance['konservatif'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
+        ))
+        
+        # Kural 63: ÇOK NEGATİF DUYGU = SAT (kullanıcı kötümser)
+        self.rules.append(ctrl.Rule(
+            v.sentiment['cok_negatif'],
+            (v.decision['sat'], v.risk['yuksek'], 
+             v.position_size['cok_kucuk'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 64: ÇOK POZİTİF DUYGU = AL (kullanıcı iyimser)
+        self.rules.append(ctrl.Rule(
+            v.sentiment['cok_pozitif'],
+            (v.decision['al'], v.risk['dusuk'], 
+             v.position_size['orta'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 65: BOŞ PORTFÖY + AGRESİF = GÜÇLÜ AL
+        self.rules.append(ctrl.Rule(
+            v.portfolio_exposure['bos'] & v.user_risk_tolerance['agresif'],
+            (v.decision['guclu_al'], v.risk['orta'], 
+             v.position_size['maksimum'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 66: NEGATİF DUYGU + YÜKSEK EXPOSURE = SAT
+        self.rules.append(ctrl.Rule(
+            v.sentiment['negatif'] & v.portfolio_exposure['yuksek'],
+            (v.decision['sat'], v.risk['yuksek'], 
+             v.position_size['kucuk'], v.confidence['yuksek'])
+        ))
+        
+        # Kural 67: KONSERVATİF + ÇOK NEGATİF DUYGU = GÜÇLÜ SAT
+        self.rules.append(ctrl.Rule(
+            v.user_risk_tolerance['konservatif'] & v.sentiment['cok_negatif'],
+            (v.decision['guclu_sat'], v.risk['cok_yuksek'], 
+             v.position_size['sifir'], v.confidence['cok_yuksek'])
         ))
     
     def _create_control_system(self):

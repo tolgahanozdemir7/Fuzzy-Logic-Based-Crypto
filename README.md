@@ -83,17 +83,20 @@ Tarayıcınızda `http://localhost:8501` adresine gidin.
 
 ### Komut Satırı
 ```python
-from src.fuzzy.engine import FuzzyTradingEngine
+from src.fuzzy.engine import AdvancedFuzzyTradingEngine
 
 # Motor oluştur
-engine = FuzzyTradingEngine()
+engine = AdvancedFuzzyTradingEngine()
 
-# Karar al
+# Karar al (7 giriş değişkeni)
 result = engine.evaluate(
-    volatility=35,      # Volatilite %35
-    rsi=28,            # RSI 28 (aşırı satım bölgesi)
-    sentiment=0.4,     # Pozitif haber duygusu
-    panic_level=20     # Düşük panik
+    volatility=35,           # Volatilite %35
+    rsi=28,                  # RSI 28 (aşırı satım bölgesi)
+    sentiment=0.4,           # Pozitif haber duygusu
+    panic_level=20,          # Düşük panik
+    trend=45,                # Yükseliş trendi
+    user_risk_tolerance=50,  # Dengeli profil
+    portfolio_exposure=25    # %25 pozisyon
 )
 
 print(f"Karar: {result['decision']}")        # AL

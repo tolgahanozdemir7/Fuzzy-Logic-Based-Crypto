@@ -14,11 +14,20 @@ Kullanım:
     print(data['prices'])
 """
 
+import os
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
 from typing import Optional, Dict, List, Union
 import time
+
+# Try to import logger, fallback to print if not available
+try:
+    from src.utils.logger import get_logger
+    logger = get_logger(__name__)
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
 
 
 class CryptoAPI:
@@ -55,27 +64,34 @@ class CryptoAPI:
         'ltc': 'litecoin'
     }
     
-    def __init__(self, timeout: int = 30):
+    def __init__(self, timeout: Optional[int] = None):
         """
         API istemcisini başlatır.
         
         Args:
-            timeout: İstek zaman aşımı (saniye)
+            timeout: İstek zaman aşımı (saniye), None ise env'den alınır
         """
         self.session = requests.Session()
         self.session.headers.update({
             'Accept': 'application/json',
             'User-Agent': 'FuzzyTradingSystem/1.0'
         })
-        self.timeout = timeout
+        
+        # Environment variables with defaults
+        self.timeout = timeout or int(os.environ.get('API_TIMEOUT', '30'))
+        self._rate_limit_delay = float(os.environ.get('API_RATE_LIMIT_DELAY', '1.5'))
+        self._max_retries = int(os.environ.get('API_MAX_RETRIES', '3'))
         self._last_request_time = 0
-        self._rate_limit_delay = 1.5  # Saniye (CoinGecko free tier)
+        
+        logger.debug(f"CryptoAPI initialized: timeout={self.timeout}s, rate_limit={self._rate_limit_delay}s, max_retries={self._max_retries}")
     
-    def _rate_limit(self):
+    def _rate_limit(self) -> None:
         """Rate limiting uygular."""
         elapsed = time.time() - self._last_request_time
         if elapsed < self._rate_limit_delay:
-            time.sleep(self._rate_limit_delay - elapsed)
+            sleep_time = self._rate_limit_delay - elapsed
+            logger.debug(f"Rate limiting: sleeping {sleep_time:.2f}s")
+            time.sleep(sleep_time)
         self._last_request_time = time.time()
     
     def _get_coin_id(self, symbol: str) -> str:
@@ -83,9 +99,9 @@ class CryptoAPI:
         symbol_lower = symbol.lower()
         return self.POPULAR_COINS.get(symbol_lower, symbol_lower)
     
-    def _make_request(self, endpoint: str, params: dict = None) -> dict:
+    def _make_request(self, endpoint: str, params: Optional[dict] = None) -> dict:
         """
-        API isteği yapar.
+        API isteği yapar (exponential backoff ile retry destekli).
         
         Args:
             endpoint: API endpoint'i
@@ -95,22 +111,54 @@ class CryptoAPI:
             JSON yanıtı
         
         Raises:
-            requests.RequestException: İstek hatası
+            Exception: Tüm retry'lar başarısız olduğunda
         """
-        self._rate_limit()
-        
         url = f"{self.COINGECKO_BASE}{endpoint}"
+        last_exception = None
         
-        try:
-            response = self.session.get(url, params=params, timeout=self.timeout)
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.HTTPError as e:
-            if response.status_code == 429:
-                raise Exception("Rate limit aşıldı. Lütfen biraz bekleyin.")
-            raise
-        except requests.exceptions.RequestException as e:
-            raise Exception(f"API isteği başarısız: {str(e)}")
+        for attempt in range(self._max_retries):
+            self._rate_limit()
+            
+            try:
+                logger.debug(f"API request: {endpoint} (attempt {attempt + 1}/{self._max_retries})")
+                response = self.session.get(url, params=params, timeout=self.timeout)
+                response.raise_for_status()
+                
+                logger.debug(f"API request successful: {endpoint}")
+                return response.json()
+                
+            except requests.exceptions.HTTPError as e:
+                if response.status_code == 429:
+                    # Rate limit - exponential backoff
+                    wait_time = (2 ** attempt) * self._rate_limit_delay
+                    logger.warning(f"Rate limit hit, waiting {wait_time:.1f}s before retry")
+                    time.sleep(wait_time)
+                    last_exception = Exception(f"Rate limit aşıldı (attempt {attempt + 1})")
+                else:
+                    logger.error(f"HTTP error {response.status_code}: {e}")
+                    raise Exception(f"HTTP hatası: {response.status_code}")
+                    
+            except requests.exceptions.Timeout:
+                wait_time = (2 ** attempt)
+                logger.warning(f"Request timeout, retrying in {wait_time}s")
+                time.sleep(wait_time)
+                last_exception = Exception("Zaman aşımı")
+                
+            except requests.exceptions.ConnectionError:
+                wait_time = (2 ** attempt)
+                logger.warning(f"Connection error, retrying in {wait_time}s")
+                time.sleep(wait_time)
+                last_exception = Exception("Bağlantı hatası")
+                
+            except requests.exceptions.RequestException as e:
+                logger.error(f"Request failed: {e}")
+                last_exception = Exception(f"API isteği başarısız: {str(e)}")
+                break  # Don't retry on unknown errors
+        
+        # All retries failed
+        logger.error(f"All {self._max_retries} retries failed for {endpoint}")
+        raise last_exception or Exception("Bilinmeyen hata")
+
     
     def get_current_price(self, coin: str, currency: str = 'usd') -> Dict:
         """

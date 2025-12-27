@@ -35,7 +35,7 @@ class AdvancedFuzzyTradingEngine:
     
     Attributes:
         variables: Gelişmiş bulanık değişkenler
-        rules: Gelişmiş kural tabanı (52 kural)
+        rules: Gelişmiş kural tabanı (59 kural)
         simulation: Çıkarım simülasyonu
     """
     
@@ -160,7 +160,8 @@ class AdvancedFuzzyTradingEngine:
                  sentiment: float, panic_level: float,
                  trend: float = 0, 
                  user_risk_tolerance: float = 50,
-                 portfolio_exposure: float = 25) -> dict:
+                 portfolio_exposure: float = 25,
+                 technical_weight: float = 50) -> dict:
         """
         Giriş değerlerini değerlendirir ve çoklu çıkış üretir.
         
@@ -172,6 +173,10 @@ class AdvancedFuzzyTradingEngine:
             trend: Trend değeri (-100 ile +100)
             user_risk_tolerance: Kullanıcı risk toleransı (0-100)
             portfolio_exposure: Portföy exposure (0-100)
+            technical_weight: Teknik analiz ağırlığı (0-100)
+                0 = Sadece kullanıcı tercihi
+                100 = Sadece teknik analiz
+                50 = Dengeli
         
         Returns:
             dict: Kapsamlı sonuç sözlüğü
@@ -183,7 +188,61 @@ class AdvancedFuzzyTradingEngine:
                 - membership_degrees: Üyelik dereceleri
                 - active_rules: Aktif kurallar
                 - recommendation: Öneri metni
+                - technical_signal: Teknik analiz sinyali
+                - user_signal: Kullanıcı tercihi sinyali
         """
+        # Ağırlık oranlarını hesapla (0-1 arası)
+        tech_ratio = technical_weight / 100.0
+        user_ratio = 1.0 - tech_ratio
+        
+        # --- TEKNİK ANALİZ SİNYALİ HESAPLA ---
+        # RSI bazlı sinyal: < 30 = AL, > 70 = SAT
+        if rsi < 30:
+            rsi_signal = 80  # AL sinyali
+        elif rsi > 70:
+            rsi_signal = 20  # SAT sinyali
+        else:
+            rsi_signal = 50  # Nötr
+        
+        # Trend bazlı sinyal: pozitif = AL, negatif = SAT
+        trend_signal = 50 + (trend / 2)  # -100/+100 -> 0/100 arası
+        
+        # Panik bazlı (kontrarian): Yüksek panik = AL fırsatı
+        if panic_level > 60:
+            panic_signal = 70  # Yüksek panik = AL
+        elif panic_level < 20:
+            panic_signal = 30  # Düşük panik = dikkatli ol
+        else:
+            panic_signal = 50  # Nötr
+        
+        # Volatilite bazlı
+        if volatility > 50:
+            vol_signal = 40  # Yüksek volatilite = dikkatli
+        elif volatility < 20:
+            vol_signal = 60  # Düşük volatilite = güvenli
+        else:
+            vol_signal = 50  # Nötr
+        
+        # Teknik sinyal ortalaması
+        technical_signal = (rsi_signal + trend_signal + panic_signal + vol_signal) / 4
+        
+        # --- KULLANICI TERCİHİ SİNYALİ HESAPLA ---
+        # Sentiment: -1/+1 -> 0/100
+        sentiment_signal = (sentiment + 1) * 50
+        
+        # Risk toleransı: Yüksek tolerans = daha riskli karar kabul
+        risk_signal = user_risk_tolerance
+        
+        # Exposure: Yüksek exposure = SAT yönelimi
+        if portfolio_exposure > 70:
+            exposure_signal = 30  # Yüksek exposure = SAT
+        elif portfolio_exposure < 20:
+            exposure_signal = 70  # Düşük exposure = AL
+        else:
+            exposure_signal = 50  # Nötr
+        
+        # Kullanıcı sinyali ortalaması
+        user_signal = (sentiment_signal + risk_signal * 0.5 + exposure_signal * 0.5) / 2
         # Giriş doğrulama
         self._validate_inputs(volatility, rsi, sentiment, panic_level,
                              trend, user_risk_tolerance, portfolio_exposure)
@@ -206,11 +265,24 @@ class AdvancedFuzzyTradingEngine:
                 trend, user_risk_tolerance, portfolio_exposure, str(e)
             )
         
-        # Çıkış değerlerini al
-        decision_score = self.simulation.output['decision']
+        # Fuzzy çıkış değerlerini al
+        fuzzy_decision = self.simulation.output['decision']
         risk_score = self.simulation.output['risk']
         position_size_score = self.simulation.output['position_size']
         confidence_score = self.simulation.output['confidence']
+        
+        # === AĞIRLIKLI SKOR HESAPLAMA ===
+        # Fuzzy sonuç ile teknik/kullanıcı sinyallerini harmanlayarak final skor üret
+        
+        # Teknik ve kullanıcı sinyallerinin weighted birleşimi
+        blended_signal = (technical_signal * tech_ratio) + (user_signal * user_ratio)
+        
+        # Fuzzy karar skorunu blended signal ile harmanlama (50-50)
+        # Bu, fuzzy kuralların verdiği kararı teknik/user dengesine göre ayarlar
+        decision_score = (fuzzy_decision * 0.6) + (blended_signal * 0.4)
+        
+        # Sınırları kontrol et
+        decision_score = max(0, min(100, decision_score))
         
         # Kategorileri belirle
         decision_category = self._get_category(decision_score, self.DECISION_THRESHOLDS, 'gozlemle')
@@ -270,6 +342,13 @@ class AdvancedFuzzyTradingEngine:
             
             # Aktif kurallar
             'active_rules': self._get_active_rules_info(inputs),
+            
+            # === AĞIRLIK BİLGİLERİ ===
+            'technical_signal': round(technical_signal, 1),
+            'user_signal': round(user_signal, 1),
+            'blended_signal': round(blended_signal, 1),
+            'fuzzy_decision': round(fuzzy_decision, 1),
+            'technical_weight': technical_weight,
             
             # Ek metrikler
             'overall_signal_strength': self._calculate_signal_strength(

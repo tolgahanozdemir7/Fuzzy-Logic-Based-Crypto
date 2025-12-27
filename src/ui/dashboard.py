@@ -744,7 +744,7 @@ def render_header_banner(data: dict):
                     🎯 Bulanık Mantık Kripto Analiz Sistemi
                     <span class="live-indicator"><span class="live-dot"></span>CANLI</span>
                 </h1>
-                <p>Yapay Zeka Destekli Karar Motoru • 52 IF-THEN Kural • 7 Giriş • 4 Çıkış • XAI Destekli</p>
+                <p>Yapay Zeka Destekli Karar Motoru • 59 IF-THEN Kural • 7 Giriş • 4 Çıkış • XAI Destekli</p>
             </div>
             <div class="price-display">
                 <div class="price-coin">{coin}</div>
@@ -1128,38 +1128,75 @@ def main():
         st.markdown("---")
         
         # Kullanıcı profili
-        st.markdown("### 👤 Kullanıcı Profili")
+        st.markdown("### 👤 Kullanıcı Girdileri")
+        st.caption("Bu değerleri kendi durumunuza göre ayarlayın")
         
         # Slider değişikliğini takip et
         prev_risk = st.session_state.risk_tolerance
         prev_exposure = st.session_state.exposure
+        prev_sentiment = st.session_state.get('manual_sentiment', 0.0)
         
-        risk_tol = st.slider("Risk Toleransı", 0, 100, st.session_state.risk_tolerance,
+        # Risk Toleransı
+        risk_tol = st.slider("🎯 Risk Toleransı", 0, 100, st.session_state.risk_tolerance,
                              help="0: Çok konservatif → 100: Çok agresif",
                              key="risk_slider")
         
-        exposure = st.slider("Portföy Durumu", 0, 100, st.session_state.exposure,
-                            help="Mevcut kripto pozisyon yüzdesi",
+        # Portföy Durumu
+        exposure = st.slider("📊 Portföy Durumu (%)", 0, 100, st.session_state.exposure,
+                            help="Sermayenizin kaçı kripto pozisyonunda?",
                             key="exposure_slider")
         
+        # Manuel Duygu Girişi
+        sentiment = st.slider("😊 Piyasa Duygunuz", -1.0, 1.0, prev_sentiment,
+                             step=0.1,
+                             help="-1: Çok kötümser → 0: Nötr → +1: Çok iyimser",
+                             key="sentiment_slider")
+        st.session_state.manual_sentiment = sentiment
+        
+        st.markdown("---")
+        
+        # === TEKNİK ANALİZ AĞIRLIĞI ===
+        st.markdown("### ⚖️ Analiz Dengesi")
+        prev_weight = st.session_state.get('technical_weight', 50)
+        
+        technical_weight = st.slider(
+            "Teknik Analiz Ağırlığı",
+            0, 100, prev_weight,
+            help="0%: Sadece kullanıcı tercihi → 100%: Sadece teknik analiz",
+            key="weight_slider"
+        )
+        st.session_state.technical_weight = technical_weight
+        
+        # Ağırlık göstergesi
+        if technical_weight >= 70:
+            st.caption("📈 Teknik ağırlıklı - Market verileri öncelikli")
+        elif technical_weight <= 30:
+            st.caption("👤 Kullanıcı ağırlıklı - Kişisel tercihler öncelikli")
+        else:
+            st.caption("⚖️ Dengeli - Her iki faktör eşit")
+        
         # Değişiklik kontrolü
-        profile_changed = (risk_tol != prev_risk) or (exposure != prev_exposure)
+        profile_changed = (risk_tol != prev_risk) or (exposure != prev_exposure) or (sentiment != prev_sentiment) or (technical_weight != prev_weight)
         
         st.session_state.risk_tolerance = risk_tol
         st.session_state.exposure = exposure
         
-        # Risk profil göstergesi
-        if risk_tol < 35:
-            st.caption("🛡️ Konservatif - Düşük riskli stratejiler önerilir")
-        elif risk_tol > 65:
-            st.caption("🎯 Agresif - Yüksek risk/getiri oranı kabul edilir")
-        else:
-            st.caption("⚖️ Dengeli - Orta riskli stratejiler uygulanır")
-        
-        if exposure > 70:
-            st.caption("⚠️ Yüksek pozisyon - Risk yönetimi kritik")
-        elif exposure < 20:
-            st.caption("💰 Düşük pozisyon - Alım fırsatları değerlendirilebilir")
+        # Profil göstergeleri
+        col1, col2 = st.columns(2)
+        with col1:
+            if risk_tol < 35:
+                st.caption("🛡️ Konservatif")
+            elif risk_tol > 65:
+                st.caption("🎯 Agresif")
+            else:
+                st.caption("⚖️ Dengeli")
+        with col2:
+            if exposure > 70:
+                st.caption("⚠️ Yüksek Poz.")
+            elif exposure < 20:
+                st.caption("💰 Düşük Poz.")
+            else:
+                st.caption("📈 Normal Poz.")
         
         st.markdown("---")
         
@@ -1216,42 +1253,86 @@ Timestamp: {d.get('timestamp', 'N/A')}
     # Profil değişti ve veri varsa, sadece motoru yeniden çalıştır
     if profile_changed and st.session_state.data:
         data = st.session_state.data
-        result = st.session_state.engine.evaluate(
-            volatility=data['volatility'],
-            rsi=data['rsi'],
-            sentiment=data['sentiment'],
-            panic_level=data['panic_level'],
-            trend=data['trend'],
-            user_risk_tolerance=risk_tol,
-            portfolio_exposure=exposure
-        )
-        st.session_state.result = result
-        st.session_state.last_update = datetime.now()
-    
-    # Yeni analiz butonu veya ilk yükleme
-    elif analyze or st.session_state.result is None:
-        with st.spinner("🔄 Veriler çekiliyor ve analiz yapılıyor..."):
-            data = fetch_complete_data(coin_id)
-            
-            if not data['success']:
-                st.error(f"❌ Veri hatası: {data.get('error', 'Bilinmeyen')}")
-                return
-            
-            # Bulanık mantık çalıştır
+        try:
             result = st.session_state.engine.evaluate(
                 volatility=data['volatility'],
                 rsi=data['rsi'],
-                sentiment=data['sentiment'],
+                sentiment=st.session_state.get('manual_sentiment', 0.0),
                 panic_level=data['panic_level'],
                 trend=data['trend'],
                 user_risk_tolerance=risk_tol,
-                portfolio_exposure=exposure
+                portfolio_exposure=exposure,
+                technical_weight=technical_weight
             )
-            
             st.session_state.result = result
-            st.session_state.data = data
             st.session_state.last_update = datetime.now()
-            st.session_state.analysis_count += 1
+            # Slider değişikliğinde sayfayı yenile
+            st.rerun()
+        except Exception as e:
+            st.error(f"❌ Motor hatası: {e}")
+    
+    # Yeni analiz butonu tıklandı
+    if analyze:
+        with st.spinner("🔄 Veriler çekiliyor ve analiz yapılıyor..."):
+            try:
+                data = fetch_complete_data(coin_id)
+                
+                if not data.get('success', False):
+                    st.error(f"❌ Veri hatası: {data.get('error', 'API bağlantı sorunu')}")
+                    st.stop()
+                
+                # Bulanık mantık çalıştır
+                result = st.session_state.engine.evaluate(
+                    volatility=data['volatility'],
+                    rsi=data['rsi'],
+                    sentiment=st.session_state.get('manual_sentiment', 0.0),
+                    panic_level=data['panic_level'],
+                    trend=data['trend'],
+                    user_risk_tolerance=risk_tol,
+                    portfolio_exposure=exposure,
+                    technical_weight=technical_weight
+                )
+                
+                st.session_state.result = result
+                st.session_state.data = data
+                st.session_state.last_update = datetime.now()
+                st.session_state.analysis_count += 1
+                
+                # Sayfayı yeniden yükle (sonuçları göstermek için)
+                st.rerun()
+                
+            except Exception as e:
+                st.error(f"❌ Analiz hatası: {e}")
+                st.stop()
+    
+    # İlk yükleme - otomatik analiz
+    elif st.session_state.result is None:
+        with st.spinner("🔄 İlk analiz yapılıyor..."):
+            try:
+                data = fetch_complete_data(coin_id)
+                
+                if not data.get('success', False):
+                    st.warning("⚠️ Veri çekilemedi. Lütfen 'ANALİZ YAP' butonuna tıklayın.")
+                    return
+                
+                result = st.session_state.engine.evaluate(
+                    volatility=data['volatility'],
+                    rsi=data['rsi'],
+                    sentiment=st.session_state.get('manual_sentiment', 0.0),
+                    panic_level=data['panic_level'],
+                    trend=data['trend'],
+                    user_risk_tolerance=risk_tol,
+                    portfolio_exposure=exposure,
+                    technical_weight=technical_weight
+                )
+                
+                st.session_state.result = result
+                st.session_state.data = data
+                st.session_state.last_update = datetime.now()
+                st.session_state.analysis_count += 1
+            except Exception as e:
+                st.warning(f"⚠️ İlk yükleme hatası: {e}")
+                return
     
     result = st.session_state.result
     data = st.session_state.data

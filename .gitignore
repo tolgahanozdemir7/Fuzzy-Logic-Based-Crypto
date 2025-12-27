@@ -49,3 +49,8 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+test_results.txt
+
+# Database
+*.db
+/data/
