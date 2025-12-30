@@ -1257,3 +1257,419 @@ flowchart TB
 
 **Versiyon:** 5.0  
 **Son Güncelleme:** Aralık 2025
+
+---
+
+# 🎓 SUNUM REHBERİ: BULANIK MANTIK VE PROJE DETAYLARI
+
+---
+
+## 📖 BÖLÜM 1: BULANIK MANTIK NEDİR?
+
+### 1.1 Tanım
+
+**Bulanık Mantık (Fuzzy Logic)**, 1965 yılında Lotfi Zadeh tarafından geliştirilen, klasik iki değerli mantığın (doğru/yanlış) ötesinde **kısmi doğruluk değerleri** ile çalışan bir matematiksel sistemdir.
+
+### 1.2 Temel Fark
+
+| Klasik Mantık | Bulanık Mantık |
+|---------------|----------------|
+| Bir eleman ya kümeye aittir ya değildir | Bir eleman kümeye **kısmen** ait olabilir |
+| Üyelik: 0 veya 1 | Üyelik: 0 ile 1 arası herhangi bir değer |
+| "Sıcak mı?" → Evet/Hayır | "Ne kadar sıcak?" → %70 sıcak |
+| Kesin sınırlar | Yumuşak geçişler |
+| Bilgisayar düşüncesi | İnsan düşüncesi |
+
+### 1.3 Günlük Hayattan Örnek
+
+**Soru: "Bu kişi uzun mu?"**
+
+**Klasik Mantık:**
+```
+Eğer boy >= 180cm → UZUN
+Eğer boy < 180cm → UZUN DEĞİL
+
+179cm = UZUN DEĞİL
+180cm = UZUN
+(1 cm farkla tamamen farklı kategori!)
+```
+
+**Bulanık Mantık:**
+```
+179cm = %95 UZUN, %5 ORTA
+180cm = %100 UZUN
+175cm = %70 UZUN, %30 ORTA
+170cm = %40 UZUN, %60 ORTA
+```
+
+Bu yaklaşım insan düşüncesine çok daha yakındır.
+
+### 1.4 Neden Bulanık Mantık?
+
+1. **Belirsizlik ile Başa Çıkma**: Gerçek dünya kesin değildir
+2. **Dilsel İfadeler**: "biraz", "çok", "oldukça" gibi ifadeleri modelleyebilir
+3. **Uzman Bilgisi**: İnsan uzmanların deneyimini kodlayabilir
+4. **Basitlik**: Karmaşık matematiksel modellere gerek yok
+5. **Açıklanabilirlik**: Kararlar anlaşılabilir kurallarla ifade edilir
+
+---
+
+## 📖 BÖLÜM 2: BULANIK MANTIK NASIL ÇALIŞIR?
+
+### 2.1 Temel Kavramlar
+
+#### Üyelik Fonksiyonu (Membership Function)
+Bir değerin bir bulanık kümeye ne kadar ait olduğunu gösteren fonksiyon.
+
+**Örnek - RSI için "Düşük" kategorisi:**
+```
+RSI = 20 → μ(düşük) = 1.0  (tam üye)
+RSI = 35 → μ(düşük) = 0.5  (yarı üye)
+RSI = 50 → μ(düşük) = 0.0  (üye değil)
+```
+
+#### Dilsel Değişken (Linguistic Variable)
+Sayısal değerler yerine kelimelerle ifade edilen değişken.
+
+**Örnek:** RSI değişkeni için dilsel değerler:
+- Aşırı Satım (0-30)
+- Düşük (25-45)
+- Normal (40-60)
+- Yüksek (55-75)
+- Aşırı Alım (70-100)
+
+### 2.2 Bulanık Çıkarım Süreci (5 Adım)
+
+#### Adım 1: Bulanıklaştırma (Fuzzification)
+Gerçek sayıları üyelik derecelerine dönüştürme.
+
+```
+GİRİŞ: RSI = 28
+
+ÇIKIŞ:
+- μ(aşırı_satım) = 0.8
+- μ(düşük) = 0.4
+- μ(normal) = 0.0
+- μ(yüksek) = 0.0
+- μ(aşırı_alım) = 0.0
+```
+
+#### Adım 2: Kural Değerlendirme (Rule Evaluation)
+IF-THEN kurallarını çalıştırma.
+
+```
+KURAL: IF RSI=aşırı_satım AND sentiment=pozitif THEN karar=al
+
+Aktivasyon = MIN(μ(RSI=aşırı_satım), μ(sentiment=pozitif))
+           = MIN(0.8, 0.6)
+           = 0.6
+```
+
+#### Adım 3: Birleştirme (Aggregation)
+Tüm kuralların çıkışlarını birleştirme (MAX operatörü).
+
+#### Adım 4: Durullaştırma (Defuzzification)
+Bulanık sonucu sayısal değere dönüştürme.
+
+**Centroid Yöntemi:**
+```
+çıkış = Σ(μ(x) * x) / Σ(μ(x))
+```
+
+#### Adım 5: Sonuç Üretme
+Sayısal skoru dilsel kategoriye dönüştürme.
+
+```
+Skor = 72.5 → Karar = "AL" (60-80 arası)
+```
+
+---
+
+## 📖 BÖLÜM 3: BU PROJEDE BULANIK MANTIK NASIL KULLANILIYOR?
+
+### 3.1 Problem Tanımı
+
+**Kripto para yatırımcısının karşılaştığı zorluklar:**
+- Piyasa çok volatil ve öngörülmesi zor
+- Birçok gösterge var, hangisine güvenmeli?
+- Duygular karar vermeyi etkiliyor
+- Her yatırımcının risk toleransı farklı
+- "Ne zaman almalı, ne zaman satmalı?"
+
+### 3.2 Çözüm: Bulanık Mantık Karar Destek Sistemi
+
+Bu proje, kripto yatırımcılara **AL/SAT/BEKLE** kararlarında yardımcı olan yapay zeka destekli bir sistemdir.
+
+### 3.3 Sistemin Girdileri (7 Adet)
+
+| # | Değişken | Aralık | Kaynak | Açıklama |
+|---|----------|--------|--------|----------|
+| 1 | **RSI** | 0-100 | Hesaplanan | Aşırı alım/satım göstergesi |
+| 2 | **Volatilite** | 0-100 | Hesaplanan | Fiyat dalgalanma şiddeti |
+| 3 | **Trend** | -100~+100 | Hesaplanan | EMA crossover ile trend yönü |
+| 4 | **Panik** | 0-100 | Hesaplanan | 5 faktörlü panik endeksi |
+| 5 | **Duygu** | -1~+1 | API + Kullanıcı | Fear & Greed + kullanıcı hissi |
+| 6 | **Risk Toleransı** | 0-100 | Kullanıcı | Konservatif/Agresif profil |
+| 7 | **Portföy Durumu** | 0-100 | Kullanıcı | Mevcut kripto pozisyonu |
+
+### 3.4 Sistemin Çıktıları (4 Adet)
+
+| # | Çıktı | Değerler | Anlamı |
+|---|-------|----------|--------|
+| 1 | **Karar** | GÜÇLÜ SAT / SAT / GÖZLEMLE / AL / GÜÇLÜ AL | Ana tavsiye |
+| 2 | **Risk** | Çok Düşük ~ Çok Yüksek | İşlemin risk seviyesi |
+| 3 | **Pozisyon** | %0 ~ %10 | Sermayenin ne kadarını yatırmalı |
+| 4 | **Güven** | %0 ~ %100 | Sistemin kararına güveni |
+
+### 3.5 Kural Tabanı (67 Kural)
+
+Sistem 6 kategoride toplam 67 IF-THEN kuralı içerir:
+
+| Kategori | Sayı | Örnek |
+|----------|------|-------|
+| **Trend Takip** | 12 | IF trend=yükseliş AND RSI=normal THEN karar=al |
+| **Kontrarian** | 10 | IF RSI=aşırı_satım AND panik=ekstrem THEN karar=güçlü_al |
+| **Risk Yönetimi** | 12 | IF volatilite=çok_yüksek THEN risk=çok_yüksek |
+| **Kişiselleştirilmiş** | 10 | IF user=konservatif AND risk=yüksek THEN pozisyon=küçük |
+| **Panik/Fırsat** | 15 | IF panik=kapitülasyon AND RSI=düşük THEN karar=al |
+| **Kullanıcı Öncelikli** | 8 | Kullanıcı tercihlerine ağırlık veren kurallar |
+
+---
+
+## 📖 BÖLÜM 4: PROJE MİMARİSİ
+
+### 4.1 Katmanlı Mimari
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                   SUNUM KATMANI                          │
+│   Streamlit Dashboard  |  CLI (Command Line Interface)  │
+├─────────────────────────────────────────────────────────┤
+│                    İŞ KATMANI                            │
+│   Variables | Rules | Engine | Explainer (XAI)          │
+├─────────────────────────────────────────────────────────┤
+│                   VERİ KATMANI                           │
+│   CryptoAPI | TechnicalIndicators | SentimentAnalyzer   │
+├─────────────────────────────────────────────────────────┤
+│                 KALICILIK KATMANI                        │
+│   SQLite Database | Portfolio | Risk Profile            │
+└─────────────────────────────────────────────────────────┘
+```
+
+### 4.2 Proje Dosya Yapısı
+
+```
+fuzzy/
+├── main.py                 # Giriş noktası
+├── requirements.txt        # Bağımlılıklar
+├── src/
+│   ├── fuzzy/              # 🧠 Bulanık mantık modülü
+│   │   ├── engine.py       # Ana motor (~400 satır)
+│   │   ├── variables.py    # Değişken tanımları (~300 satır)
+│   │   ├── rules.py        # 67 kural (~500 satır)
+│   │   └── explainer.py    # XAI açıklayıcı (~250 satır)
+│   ├── data/               # 📊 Veri modülü
+│   │   ├── crypto_api.py   # CoinGecko entegrasyonu (~550 satır)
+│   │   ├── indicators.py   # Teknik göstergeler (~700 satır)
+│   │   └── sentiment.py    # Duygu analizi (~380 satır)
+│   ├── ui/                 # 🖥️ Arayüz modülü
+│   │   └── dashboard.py    # Streamlit dashboard (~1400 satır)
+│   └── user/               # 👤 Kullanıcı modülü
+│       ├── database.py     # SQLite yönetimi
+│       ├── portfolio.py    # Portfoöy yönetimi
+│       └── risk_profile.py # Risk profili
+├── tests/                  # ✅ 73 test
+└── docs/                   # 📚 Dokümantasyon
+```
+
+### 4.3 Kullanılan Teknolojiler
+
+| Teknoloji | Versiyon | Kullanım |
+|-----------|----------|----------|
+| Python | 3.10+ | Ana programlama dili |
+| scikit-fuzzy | 0.4.2 | Bulanık mantık kütüphanesi |
+| Streamlit | 1.28+ | Web arayüzü framework'ü |
+| Plotly | 5.0+ | İnteraktif grafikler |
+| Pandas | 2.0+ | Veri işleme |
+| NumPy | 1.24+ | Sayısal hesaplamalar |
+| Requests | 2.31+ | API çağrıları |
+| SQLite3 | Standart | Veritabanı |
+
+### 4.4 Harici API'lar
+
+| API | Amaç | Veri |
+|-----|------|------|
+| **CoinGecko** | Kripto verileri | Fiyat, hacim, piyasa değeri, OHLC |
+| **Alternative.me** | Piyasa duygusu | Fear & Greed Index (0-100) |
+
+---
+
+## 📖 BÖLÜM 5: ÖRNEK SENARYO
+
+### 5.1 Girdiler
+
+```
+📊 PİYASA VERİLERİ:
+- RSI: 28 (aşırı satım bölgesi)
+- Volatilite: 18% (düşük)
+- Trend: +35 (pozitif)
+- Panik: 22% (düşük)
+- Fear & Greed: 25 (korku)
+
+👤 KULLANICI GİRDİLERİ:
+- Risk Toleransı: 70/100 (agresif)
+- Portföy Durumu: 25% (düşük pozisyon)
+- Piyasa Hissi: +0.3 (biraz iyimser)
+```
+
+### 5.2 Bulanıklaştırma
+
+```
+RSI = 28 →
+  - aşırı_satım: 0.85
+  - düşük: 0.35
+  - normal: 0.0
+
+Volatilite = 18 →
+  - çok_düşük: 0.4
+  - düşük: 0.8
+  - orta: 0.0
+
+Trend = 35 →
+  - yükseliş: 0.75
+  - yatay: 0.25
+```
+
+### 5.3 Aktif Kurallar
+
+```
+KURAL 5: IF RSI=aşırı_satım AND trend=yükseliş 
+         THEN karar=güçlü_al
+         Aktivasyon: MIN(0.85, 0.75) = 0.75
+
+KURAL 12: IF volatilite=düşük AND panik=düşük 
+          THEN risk=çok_düşük
+          Aktivasyon: MIN(0.8, 0.78) = 0.78
+
+KURAL 38: IF user=agresif AND RSI=aşırı_satım 
+          THEN pozisyon=büyük
+          Aktivasyon: MIN(0.7, 0.85) = 0.7
+```
+
+### 5.4 Çıktılar
+
+```
+🎯 KARAR: AL (Skor: 74.5/100)
+⚠️ RİSK: DÜŞÜK (Skor: 28/100)
+📐 POZİSYON: ORTA-BÜYÜK (%5.8 sermaye)
+💡 GÜVEN: YÜKSEK (Skor: 78/100)
+```
+
+### 5.5 XAI Açıklaması
+
+```
+📋 KARAR ANALİZİ
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 Sistem AL sinyali veriyor.
+
+📊 ANAHTAR FAKTÖRLER:
+• RSI 28 ile aşırı satım bölgesinde - güçlü alım fırsatı
+• Volatilite %18 ile düşük - güvenli ortam
+• Trend +35 ile pozitif - yükseliş desteği var
+• Korku endeksi 25 - piyasada korku var, fırsat olabilir
+
+👤 KİŞİSEL FAKTÖRLER:
+• Agresif risk profiliniz büyük pozisyon almayı destekliyor
+• Portföyünüzün sadece %25'i kripto - daha fazla alabilirsiniz
+
+✨ ÖNERİ:
+Koşullar uygun! Sermayenizin %5.8'i kadar pozisyon açabilirsiniz.
+```
+
+---
+
+## 📖 BÖLÜM 6: SİSTEMİN AVANTAJLARI
+
+### 6.1 Teknik Avantajlar
+
+| Özellik | Açıklama |
+|---------|----------|
+| **Belirsizlik Yönetimi** | Piyasa belirsizliğiyle başa çıkabilir |
+| **Kişiselleştirme** | Her kullanıcıya özel kararlar |
+| **Açıklanabilirlik** | Neden bu karar verildiğini söyleyebilir |
+| **Esneklik** | Yeni kurallar kolayca eklenebilir |
+| **Gerçek Zamanlı** | Canlı piyasa verileriyle çalışır |
+
+### 6.2 Kullanıcı Avantajları
+
+- ✅ Duygusal kararlardan kaçınma
+- ✅ Birden fazla göstergeyi aynı anda değerlendirme
+- ✅ Kişisel risk profiline uygun tavsiyeler
+- ✅ Anlaşılır açıklamalar
+- ✅ Web arayüzü ile kolay kullanım
+
+### 6.3 Kısıtlamalar
+
+- ⚠️ Geçmiş performans gelecek garantisi değildir
+- ⚠️ Sistem %100 doğru olamaz
+- ⚠️ Piyasa manipülasyonlarını algılayamaz
+- ⚠️ Yatırım tavsiyesi değil, karar destek aracıdır
+
+---
+
+## 📖 BÖLÜM 7: SUNUM AKIŞI ÖNERİSİ
+
+### Önerilen 20 Dakikalık Sunum
+
+| Süre | Bölüm | İçerik |
+|------|-------|--------|
+| 2 dk | Giriş | Problem tanımı: Kripto kararları neden zor? |
+| 4 dk | Teori | Bulanık mantık nedir? Klasik mantıktan farkı |
+| 3 dk | Örnek | Günlük hayattan bulanık mantık örneği |
+| 4 dk | Sistem | 7 giriş, 67 kural, 4 çıkış açıklaması |
+| 4 dk | Demo | Canlı dashboard gösterimi |
+| 2 dk | Sonuç | Avantajlar, kısıtlamalar, gelecek planlar |
+| 1 dk | Kapanış | Sorular |
+
+### Demo İçin Önerilen Senaryolar
+
+1. **Alım Sinyali**: RSI=25, Trend=+40, Volatilite=15
+2. **Satım Sinyali**: RSI=75, Trend=-30, Panik=70
+3. **Bekle Sinyali**: RSI=50, Trend=0, Volatilite=50
+
+---
+
+## 📖 BÖLÜM 8: SIKÇA SORULAN SORULAR
+
+**S: Neden makine öğrenmesi yerine bulanık mantık kullandınız?**
+C: Bulanık mantık açıklanabilir ve yorumlanabilir. Makine öğrenmesi kara kutu gibidir, bulanık mantıkta her karar açıklanabilir.
+
+**S: Sistem gerçekten çalışıyor mu?**
+C: Sistem gerçek zamanlı veri kullanır ve mantıksal kurallarla karar verir. Ancak hiçbir sistem %100 doğru olamaz.
+
+**S: 67 kural yeterli mi?**
+C: Bu kurallar uzman bilgisine dayanır ve genişletilebilir. Sistem modüler tasarlanmıştır.
+
+**S: Hangi coinleri destekliyor?**
+C: CoinGecko'da listelenen tüm coinleri destekler: Bitcoin, Ethereum, Solana, vb.
+
+---
+
+## 📊 ÖZET TABLO
+
+| Özellik | Değer |
+|---------|-------|
+| **Proje Adı** | Bulanık Mantık Kripto Al/Sat Karar Destek Sistemi |
+| **Giriş Değişkenleri** | 7 |
+| **Çıkış Değişkenleri** | 4 |
+| **Toplam Kural** | 67 |
+| **Kural Kategorisi** | 6 |
+| **Toplam Kod Satırı** | ~5000 |
+| **Test Sayısı** | 73 |
+| **API Entegrasyonu** | 2 (CoinGecko, Alternative.me) |
+| **Arayüz** | Web (Streamlit) + CLI |
+
+---
+
+**© 2025 - Bulanık Mantık Kripto Projesi**
